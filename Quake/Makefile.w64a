@@ -1,0 +1,123 @@
+# GNU Makefile for compiling vkQuake.exe for Windows arm64 using MSYS2/clangarm64.
+# Usage: "make -f Makefile.w64a"
+#
+# "make VK_SDK_PATH=/path/to/vksdk" to specify the Vulkan SDK root
+# "make DEBUG=1" to build a debug client.
+#
+#
+### Enable/disable codecs for streaming music support
+USE_CODEC_WAVE = 1
+USE_CODEC_FLAC = 1
+USE_CODEC_MP3 = 1
+USE_CODEC_VORBIS = 1
+USE_CODEC_OPUS = 1
+# either xmp or mikmod (or modplug)
+USE_CODEC_MIKMOD = 0
+USE_CODEC_XMP = 1
+USE_CODEC_MODPLUG = 0
+USE_CODEC_UMX = 1
+
+# which library to use for mp3 decoding: mad or mpg123
+MP3LIB = mpg123
+# which library to use for ogg decoding: vorbis or tremor
+VORBISLIB = vorbis
+
+# ---------------------------
+# build variables
+# ---------------------------
+CPUFLAGS =
+LDFLAGS = -mwindows -static-libgcc
+DFLAGS ?=
+CFLAGS ?= -D_WIN32_WINNT=0x0600 -DMI_WIN_USE_FLS
+
+# Windows builds are SDL3 only
+USE_SDL3 := 1
+
+# ---------------------------
+# objects
+# ---------------------------
+SYSOBJ_NET := net/win.o net/wins.o net/wipx.o
+SYSOBJ_SYS := platform/windows.o platform/sys_sdl.o platform/sys_sdl_win.o
+DEFAULT_TARGET := vkQuake.exe
+BINTOC_EXE = ../Shaders/bintoc
+
+# ---------------------------
+# common
+# ---------------------------
+include common.make
+
+# ---------------------------
+# libraries
+# ---------------------------
+# headers come from the ${MSYSTEM_PREFIX}/include added to CFLAGS below
+SDL_CFLAGS :=
+SDL_LIBS := -lSDL3
+
+ifeq ($(USE_CODEC_OPUS),1)
+CFLAGS += -I ${MSYSTEM_PREFIX}/include/opus
+CODECLIBS += -lopusfile -lopus -logg
+endif
+
+NET_LIBS := -lws2_32 -L../Windows/curl/lib/arm64 -lcurl
+CFLAGS += -I../Windows/curl/include
+
+CFLAGS += -I ${MSYSTEM_PREFIX}/include
+CODEC_LINK = -L ${MINGW_PREFIX}/lib
+
+VK_SDK_PATH ?= ${MSYSTEM_PREFIX}
+VULKAN_INC = -I$(VK_SDK_PATH)/include
+VULKAN_LINK= -L$(VK_SDK_PATH)/lib
+VULKAN_LIBS= -lvulkan-1
+CFLAGS += $(VULKAN_INC)
+
+COMMON_LIBS:= -lole32 -luuid -lwinmm -ldbghelp
+
+LIBS := $(COMMON_LIBS) $(NET_LIBS) $(CODEC_LINK) $(CODECLIBS) $(VULKAN_LINK) $(VULKAN_LIBS)
+
+SYSOBJ_RES = vkQuake.res
+
+LIBWINPTHREAD = $(MSYSTEM_PREFIX)/bin/libwinpthread-1.dll
+
+# Additional flags to assure correct backtraces addresses, using addr2line offine for symbol resolution 
+CFLAGS += -funwind-tables
+
+# ---------------------------
+# targets / rules
+# ---------------------------
+all: $(BINTOC_EXE) .WAIT $(DEFAULT_TARGET) .WAIT dll
+
+%.res: ../Windows/%.rc
+	$(WINDRES) -c 1252 -I../Windows -I../Quake -o $@ $<
+
+vkQuake.exe: $(SHADER_OBJS) $(OBJS) $(SYSOBJ_RES)
+	$(LINKER) $(SHADER_OBJS) $(OBJS) $(SYSOBJ_RES) $(LDFLAGS) $(LIBS) $(SDL_LIBS) -o $@
+# Never strip
+#	$(call DO_STRIP,$@)
+
+dll:
+	cp ../Windows/curl/curl-LICENSE.txt .
+	cp ../Windows/curl/lib/arm64/*.dll .
+	ldd vkquake.exe | cut -d' ' -f3 | grep ${MSYSTEM_PREFIX}
+	cp -p ${MSYSTEM_PREFIX}/bin/libvorbisfile-3.dll \
+	      ${MSYSTEM_PREFIX}/bin/libFLAC.dll \
+	      ${MSYSTEM_PREFIX}/bin/libmpg123-0.dll \
+	      ${MSYSTEM_PREFIX}/bin/libxmp.dll \
+	      ${MSYSTEM_PREFIX}/bin/libopusfile-0.dll \
+	      ${MSYSTEM_PREFIX}/bin/SDL3.dll \
+	      ${MSYSTEM_PREFIX}/bin/libogg-0.dll \
+	      ${MSYSTEM_PREFIX}/bin/libwinpthread-1.dll \
+	      ${MSYSTEM_PREFIX}/bin/libvorbis-0.dll \
+	      ${MSYSTEM_PREFIX}/bin/libiconv-2.dll \
+	      ${MSYSTEM_PREFIX}/bin/libopus-0.dll .
+
+release: vkQuake.exe
+debug:
+	$(error Use "make DEBUG=1")
+
+clean:
+	make -C ../Misc/vq_pak clean
+	$(RM) $(OBJS) $(OBJS:.o=.d) *.o *.d *.res *.dll curl-LICENSE.txt $(DEFAULT_TARGET) \
+	$(BINTOC_EXE) \
+	../Shaders/Compiled/$(GLSLANG_OUT_FOLDER)/*.c \
+	../Shaders/Compiled/$(GLSLANG_OUT_FOLDER)/*.spv \
+	../Shaders/Compiled/$(GLSLANG_OUT_FOLDER)/*.d
