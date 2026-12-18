@@ -1,5 +1,6 @@
 *.suo
 vkquake.VC*
+!Windows\VIsualStudio\vkquake.vc*
 Quake/*.dll
 Quake/curl-LICENSE.txt
 Quake/**/*.o
