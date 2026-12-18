@@ -645,7 +645,12 @@ static qmodel_t *Mod_LoadModel (qmodel_t *mod, qboolean crash)
 		// by construction this is a "native" MD5 model, NOT a .mdl replacement so md5_enhanced_path_id = 0 here
 		assert (md5_enhanced_path_id == 0);
 		if (!Mod_LoadMD5MeshModel (mod, (const void *)buf))
-			Sys_Error ("Mod_LoadModel: failed to load %s", mod->name);
+		{
+			// a broken file stops the map, not the program: the warning above says what is wrong
+			Mem_Free (buf);
+			mod->needload = true;
+			Host_Error ("Mod_LoadModel: failed to load %s", mod->name);
+		}
 	}
 	break;
 

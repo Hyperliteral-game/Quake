@@ -67,6 +67,11 @@ frame # {
 }
 
 We'll unpack the animation to separate framegroups (one-pose per, for consistency with most q1 models).
+
+Besides <model>.md5anim, <model>_anim1.md5anim, <model>_anim2.md5anim... are loaded in that order
+until one is missing, their frames following the previous ones: .frame is the absolute frame across
+all of them ("developer 1" lists where each one starts). A mesh without any animation shows its
+bind pose as frame 0, so a .md5mesh can be used on its own as a static model.
 */
 
 /*
@@ -308,6 +313,116 @@ static void Matrix3x4_Invert_Simple (const float *in1, float *out)
 
 /*
 ================
+Matrix3x4_Invert_General
+
+Full inverse, for bind poses that may carry a non-uniform scale (IQM joints have a scale per axis,
+which Matrix3x4_Invert_Simple does not handle). Returns false for a degenerate matrix.
+================
+*/
+static qboolean Matrix3x4_Invert_General (const float *in1, float *out)
+{
+	const double a = in1[0], b = in1[1], c = in1[2];
+	const double d = in1[4], e = in1[5], f = in1[6];
+	const double g = in1[8], h = in1[9], i = in1[10];
+	const double det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+	if (!(fabs (det) > 1e-12))
+		return false;
+
+	const double inv_det = 1.0 / det;
+	double		 temp[12];
+	temp[0] = (e * i - f * h) * inv_det;
+	temp[1] = (c * h - b * i) * inv_det;
+	temp[2] = (b * f - c * e) * inv_det;
+	temp[4] = (f * g - d * i) * inv_det;
+	temp[5] = (a * i - c * g) * inv_det;
+	temp[6] = (c * d - a * f) * inv_det;
+	temp[8] = (d * h - e * g) * inv_det;
+	temp[9] = (b * g - a * h) * inv_det;
+	temp[10] = (a * e - b * d) * inv_det;
+
+	temp[3] = -(in1[3] * temp[0] + in1[7] * temp[1] + in1[11] * temp[2]);
+	temp[7] = -(in1[3] * temp[4] + in1[7] * temp[5] + in1[11] * temp[6]);
+	temp[11] = -(in1[3] * temp[8] + in1[7] * temp[9] + in1[11] * temp[10]);
+
+	for (int k = 0; k < 12; ++k)
+		out[k] = (float)temp[k];
+	return true;
+}
+
+/*
+=================================================================
+Shared skeletal model code
+
+MD5 and IQM end up in the same data: one aliashdr_t per mesh, chained by nextsurface, md5vert_t or
+md5vert8_t vertices holding each influence's joint-local position premultiplied by its weight, and
+a joints buffer with one absolute matrix per joint and frame followed by the inverse bind pose.
+Both formats are stored in mod->extradata[PV_MD5] and draw through the same pipelines.
+=================================================================
+*/
+
+/*
+================
+Skel_StoreVertexInfluences
+
+Writes the influences of one vertex in the layout the skeletal shaders read. Influences beyond
+the stored count may have been dropped, so the weights are normalized again; the joint-local
+positions are premultiplied by their weight and scale with them. Returns the weight sum before
+normalization.
+================
+*/
+static float Skel_StoreVertexInfluences (
+	byte *vertex, poseverttype_t poseverttype, float weights[NUM_JOINT_INFLUENCES_8_WEIGHT], const size_t joint_indices[NUM_JOINT_INFLUENCES_8_WEIGHT],
+	vec4_t joint_positions[NUM_JOINT_INFLUENCES_8_WEIGHT])
+{
+	const int	stored_influences = (poseverttype == PV_MD5_8) ? NUM_JOINT_INFLUENCES_8_WEIGHT : NUM_JOINT_INFLUENCES_4_WEIGHT;
+	md5vert_t  *vert = (md5vert_t *)vertex;
+	md5vert8_t *vert8 = (md5vert8_t *)vertex;
+	float		weight_sum = 0;
+
+	for (int k = 0; k < stored_influences; ++k)
+		weight_sum += weights[k];
+	if (weight_sum > 0)
+	{
+		const float scale = 1 / weight_sum;
+		for (int k = 0; k < stored_influences; ++k)
+		{
+			weights[k] *= scale;
+			for (int c = 0; c < 4; ++c)
+				joint_positions[k][c] *= scale;
+		}
+	}
+	else // something bad...
+	{
+		weights[0] = 1;
+		for (int k = 1; k < stored_influences; ++k)
+			weights[k] = 0;
+		joint_positions[0][3] = 1;
+	}
+
+	for (int j = 0; j < stored_influences; ++j)
+	{
+		if (poseverttype == PV_MD5_8)
+		{
+			vert8->joint_weights[j] = (byte)(CLAMP (0.0f, weights[j], 1.0f) * 255.0f);
+			vert8->joint_indices[j] = joint_indices[j];
+			vert8->joint_position_x[j] = joint_positions[j][0];
+			vert8->joint_position_y[j] = joint_positions[j][1];
+			vert8->joint_position_z[j] = joint_positions[j][2];
+		}
+		else
+		{
+			vert->joint_weights[j] = (byte)(CLAMP (0.0f, weights[j], 1.0f) * 255.0f);
+			vert->joint_indices[j] = joint_indices[j];
+			vert->joint_position_x[j] = joint_positions[j][0];
+			vert->joint_position_y[j] = joint_positions[j][1];
+			vert->joint_position_z[j] = joint_positions[j][2];
+		}
+	}
+	return weight_sum;
+}
+
+/*
+================
 MD5_BakeInfluences
 ================
 */
@@ -320,15 +435,13 @@ static qboolean MD5_BakeInfluences (
 	float					scale;
 	unsigned int			maxinfluences = 0;
 	float					scaleimprecision = 1;
-	const int				stored_influences = (poseverttype == PV_MD5_8) ? NUM_JOINT_INFLUENCES_8_WEIGHT : NUM_JOINT_INFLUENCES_4_WEIGHT;
 	const size_t			vertex_size = (poseverttype == PV_MD5_8) ? sizeof (md5vert8_t) : sizeof (md5vert_t);
 
 	for (size_t v = 0; v < numverts; v++, vinfo++)
 	{
-		byte	   *vertex = vertexes + v * vertex_size;
-		md5vert_t  *vert = (md5vert_t *)vertex;
-		md5vert8_t *vert8 = (md5vert8_t *)vertex;
-		float		weights[NUM_JOINT_INFLUENCES_8_WEIGHT] = {0.0f};
+		byte	  *vertex = vertexes + v * vertex_size;
+		md5vert_t *vert = (md5vert_t *)vertex;
+		float	   weights[NUM_JOINT_INFLUENCES_8_WEIGHT] = {0.0f};
 		size_t		joint_indices[NUM_JOINT_INFLUENCES_8_WEIGHT] = {0};
 		vec4_t		joint_positions[NUM_JOINT_INFLUENCES_8_WEIGHT] = {{0.0f}};
 
@@ -384,48 +497,9 @@ static qboolean MD5_BakeInfluences (
 		}
 
 		// normalize in case we dropped some weights.
-		scale = 0;
-		for (int k = 0; k < stored_influences; ++k)
-			scale += weights[k];
-		if (scale > 0)
-		{
-			if (scaleimprecision < scale)
-				scaleimprecision = scale;
-			scale = 1 / scale;
-			for (int k = 0; k < stored_influences; ++k)
-			{
-				weights[k] *= scale;
-				for (int c = 0; c < 4; ++c)
-					joint_positions[k][c] *= scale;
-			}
-		}
-		else // something bad...
-		{
-			weights[0] = 1;
-			for (int k = 1; k < stored_influences; ++k)
-				weights[k] = 0;
-			joint_positions[0][3] = 1;
-		}
-
-		for (int j = 0; j < stored_influences; ++j)
-		{
-			if (poseverttype == PV_MD5_8)
-			{
-				vert8->joint_weights[j] = (byte)(CLAMP (0.0f, weights[j], 1.0f) * 255.0f);
-				vert8->joint_indices[j] = joint_indices[j];
-				vert8->joint_position_x[j] = joint_positions[j][0];
-				vert8->joint_position_y[j] = joint_positions[j][1];
-				vert8->joint_position_z[j] = joint_positions[j][2];
-			}
-			else
-			{
-				vert->joint_weights[j] = (byte)(CLAMP (0.0f, weights[j], 1.0f) * 255.0f);
-				vert->joint_indices[j] = joint_indices[j];
-				vert->joint_position_x[j] = joint_positions[j][0];
-				vert->joint_position_y[j] = joint_positions[j][1];
-				vert->joint_position_z[j] = joint_positions[j][2];
-			}
-		}
+		scale = Skel_StoreVertexInfluences (vertex, poseverttype, weights, joint_indices, joint_positions);
+		if (scaleimprecision < scale)
+			scaleimprecision = scale;
 	}
 	if (maxinfluences > NUM_JOINT_INFLUENCES_8_WEIGHT)
 		Con_DWarning ("%s uses up to %u influences per vertex (weakest: %g)\n", fname, maxinfluences, scaleimprecision);
@@ -520,6 +594,222 @@ static unsigned int MD5_HackyModelFlags (const char *name)
 
 /*
 ================
+Skel_PlainSkinName
+
+Material names used as they are, for exporters that do not follow the _00_00 skin convention.
+Only one skin and framegroup.
+================
+*/
+static void Skel_PlainSkinName (
+	qmodel_t *mod, aliashdr_t *surf, all_surfaces_def_t *surf_defs, int surf_index, size_t numsurfaces, int skin_index, int framegroup_index,
+	const char *basename, char output_name[MAX_QPATH])
+{
+	output_name[0] = 0;
+	if (skin_index == 0 && framegroup_index == 0)
+		COM_StripExtension (basename, output_name, MAX_QPATH);
+}
+
+/*
+================
+Skel_ModelFolderSkinName
+
+Material name next to the model: exporters usually write the bare texture name, while the model
+sits in models/ or progs/ with its textures.
+================
+*/
+static void Skel_ModelFolderSkinName (
+	qmodel_t *mod, aliashdr_t *surf, all_surfaces_def_t *surf_defs, int surf_index, size_t numsurfaces, int skin_index, int framegroup_index,
+	const char *basename, char output_name[MAX_QPATH])
+{
+	char  folder[MAX_QPATH];
+	char  material[MAX_QPATH];
+	char *slash;
+
+	output_name[0] = 0;
+	if (skin_index != 0 || framegroup_index != 0)
+		return;
+	q_strlcpy (folder, mod->name, sizeof (folder));
+	slash = strrchr (folder, '/');
+	if (!slash)
+		return; // model at the root: the plain name was already tried
+	*slash = 0;
+	COM_StripExtension (basename, material, sizeof (material));
+	q_snprintf (output_name, MAX_QPATH, "%s/%s", folder, material);
+}
+
+/*
+================
+Skel_LoadSurfaceSkins
+
+The rerelease convention first ("<material>_00_00", several skins and framegroups), then the
+material name as it is, then the material next to the model. Each name is also looked up under
+progs/ and textures/ by Mod_LoadMDXSkinTask.
+================
+*/
+static int Skel_LoadSurfaceSkins (qmodel_t *mod, aliashdr_t *surf, int surf_index, size_t numsurfaces, const char *material)
+{
+	size_t numskins = Mod_LoadMDXSkinsByIndex (mod, surf, NULL, surf_index, numsurfaces, MAX_SKINS, material, Mod_MD5SkinName);
+	if (numskins == 0 && material[0])
+		numskins = Mod_LoadMDXSkinsByIndex (mod, surf, NULL, surf_index, numsurfaces, 1, material, Skel_PlainSkinName);
+	if (numskins == 0 && material[0])
+		numskins = Mod_LoadMDXSkinsByIndex (mod, surf, NULL, surf_index, numsurfaces, 1, material, Skel_ModelFolderSkinName);
+	return (int)numskins;
+}
+
+/*
+================
+skelframeinfo_s
+================
+*/
+typedef struct skelframeinfo_s
+{
+	float interval;
+	char  name[16];
+} skelframeinfo_t;
+
+/*
+================
+Skel_DescribeFrames
+
+framerate 0 keeps the 0.1 second interval MD5 always had (frameduration() reports it).
+================
+*/
+static void Skel_DescribeFrames (skelframeinfo_t *frames, size_t numframes, float framerate, const char *name)
+{
+	for (size_t i = 0; i < numframes; i++)
+	{
+		frames[i].interval = (framerate > 0) ? 1.0f / framerate : 0.1f;
+		q_strlcpy (frames[i].name, name, sizeof (frames[i].name));
+	}
+}
+
+/*
+================
+Skel_SetupSurfaceFrames
+
+One pose per frame: the frame index is the joints block the shader reads.
+================
+*/
+static void Skel_SetupSurfaceFrames (aliashdr_t *surf, const skelframeinfo_t *frames, size_t numframes)
+{
+	for (size_t j = 0; j < numframes; j++)
+	{
+		surf->frames[j].firstpose = j;
+		surf->frames[j].numposes = 1;
+		surf->frames[j].interval = frames[j].interval;
+		q_strlcpy (surf->frames[j].name, frames[j].name, sizeof (surf->frames[j].name));
+	}
+	surf->numframes = numframes;
+	// skeletal meshes have a single vertex pose: the animation is in the joints
+	surf->numposes = 1;
+	for (size_t j = 0; j < 3; j++)
+	{
+		surf->scale_origin[j] = 0;
+		surf->scale[j] = 1.0;
+	}
+}
+
+/*
+================
+skelbounds_s
+================
+*/
+typedef struct skelbounds_s
+{
+	float radius_sq;
+	float yawradius_sq;
+} skelbounds_t;
+
+static void Skel_BeginBounds (qmodel_t *mod, skelbounds_t *bounds)
+{
+	for (size_t j = 0; j < 3; j++)
+	{
+		mod->mins[j] = mod->ymins[j] = mod->rmins[j] = FLT_MAX;
+		mod->maxs[j] = mod->ymaxs[j] = mod->rmaxs[j] = -FLT_MAX;
+	}
+	bounds->radius_sq = 0;
+	bounds->yawradius_sq = 0;
+}
+
+static void Skel_AddBoundsPoint (qmodel_t *mod, skelbounds_t *bounds, const float *xyz)
+{
+	float dist;
+	for (size_t k = 0; k < 3; k++)
+	{
+		mod->mins[k] = q_min (mod->mins[k], xyz[k]);
+		mod->maxs[k] = q_max (mod->maxs[k], xyz[k]);
+	}
+	dist = xyz[0] * xyz[0] + xyz[1] * xyz[1];
+	if (bounds->yawradius_sq < dist)
+		bounds->yawradius_sq = dist;
+	dist += xyz[2] * xyz[2];
+	if (bounds->radius_sq < dist)
+		bounds->radius_sq = dist;
+}
+
+/*
+================
+Skel_FinishModel
+================
+*/
+static void Skel_FinishModel (qmodel_t *mod, aliashdr_t *outhdr, const skelbounds_t *bounds)
+{
+	// the MD5 format does not have its own modelflags, yet we still need to know about trails and rotating etc
+	mod->flags = MD5_HackyModelFlags (mod->name);
+
+	mod->synctype = ST_FRAMETIME; // keep MD5 animations synced to when .frame is changed. framegroups are otherwise not very useful.
+	mod->type = mod_alias;
+	mod->extradata[PV_MD5] = (byte *)outhdr;
+	// a .mdl being replaced sets its own count afterwards; a model loaded by its own path needs it
+	// for viewframe and frame clamping
+	mod->numframes = outhdr->numframes;
+
+	const float radius = sqrtf (bounds->radius_sq);
+	mod->rmins[0] = mod->rmins[1] = mod->rmins[2] = -radius;
+	mod->rmaxs[0] = mod->rmaxs[1] = mod->rmaxs[2] = radius;
+
+	const float yawradius = sqrtf (bounds->yawradius_sq);
+	mod->ymins[0] = mod->ymins[1] = -yawradius;
+	mod->ymaxs[0] = mod->ymaxs[1] = yawradius;
+	mod->ymins[2] = mod->mins[2];
+	mod->ymaxs[2] = mod->maxs[2];
+}
+
+/*
+================
+Skel_FreeSurfaces
+
+Releases a partly built model, so a rejected file leaves nothing behind.
+================
+*/
+static void Skel_FreeSurfaces (aliashdr_t *outhdr, size_t nummeshes, size_t hdrsize)
+{
+	if (!outhdr)
+		return;
+	for (size_t surface_index = 0; surface_index < nummeshes; surface_index++)
+	{
+		aliashdr_t *hdr = (aliashdr_t *)((byte *)outhdr + surface_index * hdrsize);
+		for (int skin_index = 0; skin_index < MAX_SKINS; skin_index++)
+			SAFE_FREE (hdr->texels[skin_index]);
+	}
+	GLMesh_DeleteMeshBuffers (outhdr);
+	Mem_Free (outhdr);
+}
+
+/*
+================
+Skel_ReportAnimation
+================
+*/
+static void Skel_ReportAnimation (const char *fname, const char *name, size_t first_frame, size_t numframes, float framerate, qboolean loop)
+{
+	Con_DPrintf (
+		"%s: animation \"%s\" is .frame %u to %u, %g fps%s\n", fname, name, (unsigned int)first_frame, (unsigned int)(first_frame + numframes - 1), framerate,
+		loop ? ", looping" : "");
+}
+
+/*
+================
 md5animctx_s
 ================
 */
@@ -530,6 +820,7 @@ typedef struct md5animctx_s
 	char		 fname[MAX_QPATH];
 	size_t		 numposes;
 	size_t		 numjoints;
+	float		 framerate;
 	jointpose_t *posedata;
 } md5animctx_t;
 
@@ -539,10 +830,11 @@ MD5Anim_Begin
 This is split into two because aliashdr_t has silly trailing framegroup info.
 ================
 */
-static qboolean MD5Anim_Begin (md5animctx_t *ctx, const char *fname)
+static qboolean MD5Anim_Begin (md5animctx_t *ctx, const char *fname, const char *suffix)
 {
 	// Load an md5anim into it, if we can.
 	COM_StripExtension (fname, ctx->fname, sizeof (ctx->fname));
+	q_strlcat (ctx->fname, suffix, sizeof (ctx->fname));
 	COM_AddExtension (ctx->fname, ".md5anim", sizeof (ctx->fname));
 	fname = ctx->fname;
 	ctx->animfile = COM_LoadFile (fname, NULL);
@@ -559,7 +851,8 @@ static qboolean MD5Anim_Begin (md5animctx_t *ctx, const char *fname)
 		ctx->numposes = MD5UINT ();
 		MD5EXPECT ("numJoints");
 		ctx->numjoints = MD5UINT ();
-		MD5EXPECT ("frameRate"); // irrelevant here
+		MD5EXPECT ("frameRate");
+		ctx->framerate = (float)strtod (com_token, NULL); // only reported: .frame drives the animation
 
 		if (ctx->numposes <= 0)
 			MD5ERROR ("%s has no poses\n", fname);
@@ -806,6 +1099,9 @@ error:
 	return false;
 }
 
+// enough for a model's main animation and the numbered ones that follow it
+#define MD5_MAX_ANIMS 32
+
 static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, size_t numjoints, size_t nummeshes)
 {
 	const char *fname = mod->name;
@@ -813,20 +1109,39 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 	aliashdr_t *outhdr = NULL, *surf;
 	size_t		hdrsize = 0;
 
-	md5animctx_t anim = {NULL};
-	float		 dist, radius = 0, yawradius = 0;
+	md5animctx_t anims[MD5_MAX_ANIMS];
+	size_t		 numanims = 0;
+	size_t		 numanimframes = 0;
+	size_t		 numframes;
+	skelbounds_t bounds;
 	TEMP_ALLOC_DECL (md5vertinfo_t, vinfo);
 	TEMP_ALLOC_DECL (byte, poutvertexes);
 	TEMP_ALLOC_DECL (unsigned short, poutindexes);
 	TEMP_ALLOC_DECL (unsigned short, skeleton_indexes);
 	TEMP_ALLOC_DECL (md5weightinfo_t, weight);
+	TEMP_ALLOC_DECL (skelframeinfo_t, frameinfos);
 
-	if (!MD5Anim_Begin (&anim, fname))
+	memset (anims, 0, sizeof (anims));
+	if (!MD5Anim_Begin (&anims[0], fname, ""))
 		return false;
+	numanims = 1;
+	// the numbered animations follow the main one; a broken one ends the list (it was reported)
+	while (numanims < MD5_MAX_ANIMS)
+	{
+		char suffix[16];
+		q_snprintf (suffix, sizeof (suffix), "_anim%u", (unsigned int)numanims);
+		if (!MD5Anim_Begin (&anims[numanims], fname, suffix) || !anims[numanims].animfile)
+			break;
+		numanims++;
+	}
+	for (size_t a = 0; a < numanims; a++)
+		numanimframes += anims[a].numposes;
+	// a mesh without animation still gets one frame: its bind pose
+	numframes = numanimframes ? numanimframes : 1;
 	buffer = COM_Parse (buffer);
 
 	hdrsize = sizeof (*outhdr) - sizeof (outhdr->frames);
-	hdrsize += sizeof (outhdr->frames) * anim.numposes;
+	hdrsize += sizeof (outhdr->frames) * numframes;
 
 	// alloc all aliashdr_t and their chained nextsurface, a.k.a nummeshes, in one array
 	// all aliashdr_t are zero-initialized by Mem_Alloc
@@ -835,14 +1150,11 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 	TEMP_ALLOC_ZEROED (jointinfo_t, joint_infos, numjoints);
 	TEMP_ALLOC_ZEROED (jointpose_t, joint_poses, numjoints);
 	// the animation poses, then one block with the inverse bind pose (see MD5_SkinFrames)
-	TEMP_ALLOC_ZEROED (jointpose_t, skinning_joints, numjoints * (anim.numposes + 1));
+	TEMP_ALLOC_ZEROED (jointpose_t, skinning_joints, numjoints * (numframes + 1));
 	TEMP_ALLOC_ZEROED (jointpose_t, concat_joints, numjoints);
+	TEMP_ALLOC_ASSIGN_ZEROED (frameinfos, numframes);
 
-	for (size_t j = 0; j < 3; j++)
-	{
-		mod->mins[j] = mod->ymins[j] = mod->rmins[j] = FLT_MAX;
-		mod->maxs[j] = mod->ymaxs[j] = mod->rmaxs[j] = -FLT_MAX;
-	}
+	Skel_BeginBounds (mod, &bounds);
 
 	// 1. Load joints
 	MD5EXPECT ("{");
@@ -878,8 +1190,59 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 
 	if (strcmp (com_token, "}"))
 		MD5ERROR ("Mod_LoadMD5MeshModel(%s): expected \"%s\", found \"%s\"\n", fname, "}", com_token);
-	if (!MD5Anim_Load (&anim, joint_infos, joint_poses, numjoints))
-		goto error;
+
+	// 2. Load each animation and compute its absolute joints, one block per frame:
+	size_t first_frame = 0;
+	for (size_t a = 0; a < numanims; a++)
+	{
+		md5animctx_t *anim = &anims[a];
+		const size_t  anim_frames = anim->numposes;
+		char		  anim_name[sizeof (frameinfos[0].name)];
+
+		if (!anim_frames)
+			continue;
+		if (!MD5Anim_Load (anim, joint_infos, joint_poses, numjoints))
+		{
+			if (a == 0)
+				goto error; // the main animation must be valid, as it always had to
+			Con_Warning ("%s: frames %u to %u show the bind pose\n", anim->fname, (unsigned int)first_frame, (unsigned int)(first_frame + anim_frames - 1));
+			for (size_t pose_index = 0; pose_index < anim_frames; ++pose_index)
+				memcpy (skinning_joints + (first_frame + pose_index) * numjoints, joint_poses, sizeof (jointpose_t) * numjoints);
+		}
+		else
+		{
+			for (size_t pose_index = 0; pose_index < anim_frames; ++pose_index)
+			{
+				const jointpose_t *in_pose = anim->posedata + (pose_index * numjoints);
+				jointpose_t		  *out_pose = skinning_joints + ((first_frame + pose_index) * numjoints);
+				for (size_t joint_index = 0; joint_index < numjoints; ++joint_index)
+				{
+					ssize_t poseparent = joint_infos[joint_index].poseparent;
+
+					if (poseparent >= (ssize_t)joint_index)
+						MD5ERROR ("%s: joint has bad pose parent order\n", fname);
+					// concat it onto the parent (relative->abs)
+					if (poseparent < 0)
+						memcpy (concat_joints[joint_index].mat, in_pose[joint_index].mat, sizeof (jointpose_t));
+					else
+						R_ConcatTransforms (
+							(void *)concat_joints[poseparent].mat, (void *)in_pose[joint_index].mat, (void *)concat_joints[joint_index].mat);
+					memcpy (out_pose[joint_index].mat, concat_joints[joint_index].mat, sizeof (jointpose_t));
+				}
+			}
+			SAFE_FREE (anim->posedata);
+		}
+		COM_FileBase (anim->fname, anim_name, sizeof (anim_name));
+		Skel_DescribeFrames (frameinfos + first_frame, anim_frames, 0, anim_name);
+		Skel_ReportAnimation (fname, anim_name, first_frame, anim_frames, anim->framerate, false);
+		first_frame += anim_frames;
+	}
+	if (numanimframes == 0)
+	{
+		// the mesh joints are absolute already
+		memcpy (skinning_joints, joint_poses, sizeof (jointpose_t) * numjoints);
+		Skel_DescribeFrames (frameinfos, 1, 0, "bindpose");
+	}
 	buffer = COM_Parse (buffer);
 
 	int num_skeleton_indexes = 0;
@@ -897,33 +1260,13 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 		skeleton_indexes[out_index++] = (unsigned short)j;
 	}
 
-	// 2. Compute absolute animation joints:
-	for (size_t pose_index = 0; pose_index < anim.numposes; ++pose_index)
-	{
-		const jointpose_t *in_pose = anim.posedata + (pose_index * anim.numjoints);
-		jointpose_t		  *out_pose = skinning_joints + (pose_index * anim.numjoints);
-		for (size_t joint_index = 0; joint_index < anim.numjoints; ++joint_index)
-		{
-			ssize_t poseparent = joint_infos[joint_index].poseparent;
-
-			if (poseparent >= (ssize_t)joint_index)
-				MD5ERROR ("%s: joint has bad pose parent order\n", fname);
-			// concat it onto the parent (relative->abs)
-			if (poseparent < 0)
-				memcpy (concat_joints[joint_index].mat, in_pose[joint_index].mat, sizeof (jointpose_t));
-			else
-				R_ConcatTransforms ((void *)concat_joints[poseparent].mat, (void *)in_pose[joint_index].mat, (void *)concat_joints[joint_index].mat);
-			memcpy (out_pose[joint_index].mat, concat_joints[joint_index].mat, sizeof (jointpose_t));
-		}
-	}
-	SAFE_FREE (anim.posedata);
 	// The weights' positions are joint-local and the poses absolute (bind space -> model space),
 	// but MD5_ComputeNormals makes the normals from the bind pose mesh, in model space: the
 	// shader takes them into each joint's space with the inverse bind pose before the pose turns
 	// them back. Without it a normal is turned by the joint's whole bind orientation and points
 	// anywhere, which shows as wrongly lit limbs and bodies.
 	for (size_t joint_index = 0; joint_index < numjoints; ++joint_index)
-		memcpy (skinning_joints[anim.numposes * numjoints + joint_index].mat, joint_infos[joint_index].inverse.mat, sizeof (jointpose_t));
+		memcpy (skinning_joints[numframes * numjoints + joint_index].mat, joint_infos[joint_index].inverse.mat, sizeof (jointpose_t));
 
 	// 3. each mesh has its own aliashdr_t : load vertices, triangles, textures...etc. and upload to GPU each surface:
 
@@ -939,33 +1282,13 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 		else
 			surf->nextsurface = NULL;
 
-		for (size_t j = 0; j < 3; j++)
-		{
-			surf->scale_origin[j] = 0;
-			surf->scale[j] = 1.0;
-		}
-
 		surf->numjoints = numjoints;
-
-		if (anim.numposes)
-		{
-			for (size_t j = 0; j < anim.numposes; j++)
-			{
-				surf->frames[j].firstpose = j;
-				surf->frames[j].numposes = 1;
-				surf->frames[j].interval = 0.1;
-			}
-			surf->numframes = anim.numposes;
-		}
+		Skel_SetupSurfaceFrames (surf, frameinfos, numframes);
 
 		//"shader" is the texture of the surf
 		MD5EXPECT ("shader");
 		char shader_name[MAX_QPATH];
 		q_strlcpy (shader_name, (const char *)com_token, sizeof (shader_name));
-
-		// MD5 have only 1 surface pose, meaning 1 vertex-like "pose" (not to ne mixed with md5animctx_t anim poses !)
-		//  because it uses skeletal animation instead of displaying/interpolating different frames/poses of vertices
-		surf->numposes = 1;
 
 		buffer = COM_Parse (buffer);
 		MD5EXPECT ("numverts");
@@ -993,8 +1316,8 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 		TEMP_ALLOC_ASSIGN_ZEROED (poutvertexes, surf->numverts * md5_vertex_size);
 
 		// MD5 violation: the skin is a single material. adding prefixes/postfixes here is the wrong thing to do.
-		// but we do so anyway, because rerelease compat.
-		surf->numskins = (int)Mod_LoadMDXSkinsByIndex (mod, surf, NULL, m, nummeshes, MAX_SKINS, shader_name, Mod_MD5SkinName);
+		// but we do so anyway, because rerelease compat. The plain shader name is only a fallback.
+		surf->numskins = Skel_LoadSurfaceSkins (mod, surf, m, nummeshes, shader_name);
 
 		if (surf->numskins == 0)
 			Con_Warning ("MD5: %s, no skins found for surf '%s' (%d)\n", fname, shader_name, m);
@@ -1051,20 +1374,7 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 		MD5_ComputeNormals (poutvertexes, md5_vertex_size, surf->numverts, poutindexes, surf->numindexes);
 
 		for (size_t j = 0; j < (size_t)surf->numverts; j++)
-		{
-			md5vert_t *poutvertex = (md5vert_t *)(poutvertexes + j * md5_vertex_size);
-			for (size_t k = 0; k < 3; k++)
-			{
-				mod->mins[k] = q_min (mod->mins[k], poutvertex->xyz[k]);
-				mod->maxs[k] = q_max (mod->maxs[k], poutvertex->xyz[k]);
-			}
-			dist = poutvertex->xyz[0] * poutvertex->xyz[0] + poutvertex->xyz[1] * poutvertex->xyz[1];
-			if (yawradius < dist)
-				yawradius = dist;
-			dist += poutvertex->xyz[2] * poutvertex->xyz[2];
-			if (radius < dist)
-				radius = dist;
-		}
+			Skel_AddBoundsPoint (mod, &bounds, ((md5vert_t *)(poutvertexes + j * md5_vertex_size))->xyz);
 
 		TEMP_FREE (weight);
 		TEMP_FREE (vinfo);
@@ -1078,23 +1388,14 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 
 	} // end foreach mesh
 
-	// the MD5 format does not have its own modelflags, yet we still need to know about trails and rotating etc
-	mod->flags = MD5_HackyModelFlags (mod->name);
+	Skel_FinishModel (mod, outhdr, &bounds);
 
-	mod->synctype = ST_FRAMETIME; // keep MD5 animations synced to when .frame is changed. framegroups are otherwise not very useful.
-	mod->type = mod_alias;
-	mod->extradata[PV_MD5] = (byte *)outhdr;
-
-	radius = sqrtf (radius);
-	mod->rmins[0] = mod->rmins[1] = mod->rmins[2] = -radius;
-	mod->rmaxs[0] = mod->rmaxs[1] = mod->rmaxs[2] = radius;
-
-	yawradius = sqrtf (yawradius);
-	mod->ymins[0] = mod->ymins[1] = -yawradius;
-	mod->ymaxs[0] = mod->ymaxs[1] = yawradius;
-	mod->ymins[2] = mod->mins[2];
-	mod->ymaxs[2] = mod->maxs[2];
-
+	for (size_t a = 0; a < numanims; a++)
+	{
+		SAFE_FREE (anims[a].animfile);
+		SAFE_FREE (anims[a].posedata);
+	}
+	TEMP_FREE (frameinfos);
 	TEMP_FREE (concat_joints);
 	TEMP_FREE (skinning_joints);
 	TEMP_FREE (skeleton_indexes);
@@ -1112,18 +1413,13 @@ error:
 	TEMP_FREE (poutvertexes);
 	TEMP_FREE (poutindexes);
 	TEMP_FREE (skeleton_indexes);
-	SAFE_FREE (anim.posedata);
-	if (outhdr)
+	TEMP_FREE (frameinfos);
+	for (size_t a = 0; a < numanims; a++)
 	{
-		for (size_t surface_index = 0; surface_index < nummeshes; surface_index++)
-		{
-			aliashdr_t *hdr = (aliashdr_t *)((byte *)outhdr + surface_index * hdrsize);
-			for (int skin_index = 0; skin_index < MAX_SKINS; skin_index++)
-				SAFE_FREE (hdr->texels[skin_index]);
-		}
-		GLMesh_DeleteMeshBuffers (outhdr);
-		Mem_Free (outhdr);
+		SAFE_FREE (anims[a].animfile);
+		SAFE_FREE (anims[a].posedata);
 	}
+	Skel_FreeSurfaces (outhdr, nummeshes, hdrsize);
 	TEMP_FREE (concat_joints);
 	TEMP_FREE (skinning_joints);
 	TEMP_FREE (joint_poses);
