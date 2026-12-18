@@ -26,12 +26,10 @@ void() monster_knight           = {remove(self);};
 void() monster_wizard           = {remove(self);};
 void() monster_dog              = {remove(self);};
 void() monster_zombie           = {remove(self);};
-void() monster_boss             = {remove(self);};
 void() monster_tarbaby          = {remove(self);};
 void() monster_hell_knight      = {remove(self);};
 void() monster_fish             = {remove(self);};
 void() monster_shalrath         = {remove(self);};
-void() monster_oldone           = {remove(self);};
 
 void() item_health              = {remove(self);};
 void() item_megahealth_rot      = {remove(self);};
