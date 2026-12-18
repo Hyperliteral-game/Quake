@@ -347,8 +347,8 @@ typedef struct glheapallocation_s glheapallocation_t;
 typedef enum
 {
 	PV_QUAKE1 = 0, // trivertx_t (MDL)
-	PV_MD5,		   // md5vert_t (MD5, up to 4 influences)
-	PV_MD5_8,	   // md5vert8_t (MD5, up to 8 influences)
+	PV_MD5,		   // md5vert_t (MD5 or IQM, up to 4 influences)
+	PV_MD5_8,	   // md5vert8_t (MD5 or IQM, up to 8 influences)
 	PV_QUAKE3,	   // md3XyzNormal_t (MD3)
 	PV_SIZE
 } poseverttype_t;
@@ -438,6 +438,10 @@ MD5 MODELS
 // little-endian 4-byte "MD5V" header
 #define IDMD5HEADER (('M' << 0) + ('D' << 8) + ('5' << 16) + ('V' << 24))
 #define MD5_VERSION "10"
+
+// IQM files start with "INTERQUAKEMODEL\0"; the loader checks the whole magic and turns them into
+// the same skeletal data as MD5, stored in extradata[PV_MD5]
+#define IDIQMHEADER (('I' << 0) + ('N' << 8) + ('T' << 16) + ('E' << 24))
 
 #define NUM_JOINT_INFLUENCES_4_WEIGHT 4
 #define NUM_JOINT_INFLUENCES_8_WEIGHT 8

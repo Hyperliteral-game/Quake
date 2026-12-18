@@ -1457,3 +1457,670 @@ qboolean Mod_LoadMD5MeshModel (qmodel_t *mod, const void *buffer)
 error:
 	return false;
 }
+
+/*
+=================================================================
+IQM Models (Inter-Quake Model, version 2)
+=================================================================
+Binary and little-endian, read after the public IQM format description (iqm.txt and iqm.h of the
+IQM SDK). The file becomes the same skeletal data as MD5, so both formats share the vertex layout,
+the joints buffers, the shaders and the skinning compute path:
+
+- each IQM mesh is one surface; its material names the skin: "<material>_00_00" first (the MD5
+  convention, allowing several skins and framegroups), then "<material>", then "<material>" in
+  the model's folder. Each name is also tried under progs/ and textures/, with any supported image
+  extension, and with _glow / _luma fullbright layers, as for MD5.
+- joints and poses are expanded into one absolute matrix per joint and frame; each vertex keeps its
+  bind-pose position in the space of every joint influencing it, like MD5 weights.
+- frames: .frame is the absolute frame index across all animations, in file order (an animation
+  "walk" whose first frame is 10 and that has 8 frames is .frame 10 to 17). "developer 1" lists
+  each animation with its frames, framerate and loop flag when the model loads. QC steps the frames
+  and the renderer interpolates between them like for MD5 and MDL.
+- a file without animations shows its bind pose as frame 0; a file without joints is a static mesh
+  attached to a single root joint.
+- bounds: the per-frame bounds of the file when it has them, otherwise the bind-pose vertices.
+*/
+
+#define IQM_MAGIC		"INTERQUAKEMODEL" // 16 bytes with the terminating zero
+#define IQM_VERSION		2
+#define IQM_HEADER_SIZE 124
+
+// sanity limits, checked before any offset is used so the range checks cannot overflow
+#define IQM_MAX_MESHES		 256
+#define IQM_MAX_VERTEXES	 (1u << 22)
+#define IQM_MAX_TRIANGLES	 (1u << 22)
+#define IQM_MAX_JOINTS		 256 // md5vert_t stores joint indices as bytes
+#define IQM_MAX_VERTEXARRAYS 64
+#define IQM_MAX_ANIMS		 1024
+#define IQM_MAX_ATTRIB_SIZE	 16
+
+enum
+{
+	IQM_POSITION = 0,
+	IQM_TEXCOORD = 1,
+	IQM_NORMAL = 2,
+	IQM_TANGENT = 3,
+	IQM_BLENDINDEXES = 4,
+	IQM_BLENDWEIGHTS = 5,
+};
+
+enum
+{
+	IQM_BYTE = 0,
+	IQM_UBYTE,
+	IQM_SHORT,
+	IQM_USHORT,
+	IQM_INT,
+	IQM_UINT,
+	IQM_HALF,
+	IQM_FLOAT,
+	IQM_DOUBLE,
+	IQM_NUM_FORMATS
+};
+
+#define IQM_LOOP 1
+
+// the header after the magic, all 32-bit little-endian words
+typedef struct iqmheader_s
+{
+	uint32_t version, filesize, flags;
+	uint32_t num_text, ofs_text;
+	uint32_t num_meshes, ofs_meshes;
+	uint32_t num_vertexarrays, num_vertexes, ofs_vertexarrays;
+	uint32_t num_triangles, ofs_triangles, ofs_adjacency;
+	uint32_t num_joints, ofs_joints;
+	uint32_t num_poses, ofs_poses;
+	uint32_t num_anims, ofs_anims;
+	uint32_t num_frames, num_framechannels, ofs_frames, ofs_bounds;
+	uint32_t num_comment, ofs_comment;
+	uint32_t num_extensions, ofs_extensions;
+} iqmheader_t;
+
+typedef struct iqmmesh_s
+{
+	uint32_t name, material;
+	uint32_t first_vertex, num_vertexes;
+	uint32_t first_triangle, num_triangles;
+} iqmmesh_t;
+
+typedef struct iqmvertexarray_s
+{
+	uint32_t type, flags, format, size, offset;
+} iqmvertexarray_t;
+
+typedef struct iqmjoint_s
+{
+	uint32_t name;
+	int32_t	 parent;
+	float	 translate[3], rotate[4], scale[3];
+} iqmjoint_t;
+
+typedef struct iqmpose_s
+{
+	int32_t	 parent;
+	uint32_t mask;
+	float	 channeloffset[10], channelscale[10];
+} iqmpose_t;
+
+typedef struct iqmanim_s
+{
+	uint32_t name, first_frame, num_frames;
+	float	 framerate;
+	uint32_t flags;
+} iqmanim_t;
+
+typedef struct iqmbounds_s
+{
+	float bbmin[3], bbmax[3];
+	float xyradius, radius;
+} iqmbounds_t;
+
+COMPILE_TIME_ASSERT (iqmheader_t, sizeof (iqmheader_t) == IQM_HEADER_SIZE - 16);
+COMPILE_TIME_ASSERT (iqmmesh_t, sizeof (iqmmesh_t) == 24);
+COMPILE_TIME_ASSERT (iqmvertexarray_t, sizeof (iqmvertexarray_t) == 20);
+COMPILE_TIME_ASSERT (iqmjoint_t, sizeof (iqmjoint_t) == 48);
+COMPILE_TIME_ASSERT (iqmpose_t, sizeof (iqmpose_t) == 88);
+COMPILE_TIME_ASSERT (iqmanim_t, sizeof (iqmanim_t) == 20);
+COMPILE_TIME_ASSERT (iqmbounds_t, sizeof (iqmbounds_t) == 32);
+
+static const unsigned int iqm_format_sizes[IQM_NUM_FORMATS] = {1, 1, 2, 2, 4, 4, 2, 4, 8};
+
+typedef struct iqmattrib_s
+{
+	const byte *data;
+	uint32_t	format;
+	uint32_t	size;
+} iqmattrib_t;
+
+/*
+================
+IQM_ReadWords
+
+Copies a structure of 32-bit words (integers or floats) out of the file, in host byte order.
+================
+*/
+static void IQM_ReadWords (void *out, const byte *in, size_t size)
+{
+	memcpy (out, in, size);
+	for (size_t i = 0; i < size / 4; i++)
+		((int32_t *)out)[i] = LittleLong (((int32_t *)out)[i]);
+}
+
+static qboolean IQM_InFile (uint32_t ofs, uint64_t count, uint64_t elemsize, size_t filesize)
+{
+	return (uint64_t)ofs + count * elemsize <= (uint64_t)filesize;
+}
+
+static const char *IQM_String (const iqmheader_t *header, const byte *buffer, uint32_t ofs)
+{
+	// the text block was checked to end with a zero
+	if (ofs >= header->num_text)
+		return "";
+	return (const char *)buffer + header->ofs_text + ofs;
+}
+
+static float IQM_HalfToFloat (uint16_t half)
+{
+	const uint32_t sign = (uint32_t)(half & 0x8000u) << 16;
+	const uint32_t exponent = (half >> 10) & 0x1f;
+	const uint32_t mantissa = half & 0x3ff;
+	uint32_t	   bits;
+	float		   result;
+
+	if (exponent == 0)
+	{
+		result = ldexpf ((float)mantissa, -24);
+		return sign ? -result : result;
+	}
+	if (exponent == 31)
+		bits = sign | 0x7f800000u | (mantissa << 13);
+	else
+		bits = sign | ((exponent + 112) << 23) | (mantissa << 13);
+	memcpy (&result, &bits, sizeof (result));
+	return result;
+}
+
+/*
+================
+IQM_ReadAttrib
+
+One component of a vertex attribute, whatever its storage format. normalized maps integer
+formats to [0,1] (or [-1,1]), as the format defines for blend weights.
+================
+*/
+static double IQM_ReadAttrib (const iqmattrib_t *attrib, size_t vertex, uint32_t component, qboolean normalized)
+{
+	if (!attrib->data || component >= attrib->size)
+		return 0.0;
+
+	const byte *p = attrib->data + (vertex * attrib->size + component) * iqm_format_sizes[attrib->format];
+	switch (attrib->format)
+	{
+	case IQM_BYTE:
+		return normalized ? (signed char)p[0] / 127.0 : (signed char)p[0];
+	case IQM_UBYTE:
+		return normalized ? p[0] / 255.0 : p[0];
+	case IQM_SHORT:
+	{
+		const short value = ReadShortUnaligned (p);
+		return normalized ? value / 32767.0 : value;
+	}
+	case IQM_USHORT:
+	{
+		const unsigned short value = (unsigned short)ReadShortUnaligned (p);
+		return normalized ? value / 65535.0 : value;
+	}
+	case IQM_INT:
+	{
+		const int value = ReadLongUnaligned (p);
+		return normalized ? value / 2147483647.0 : value;
+	}
+	case IQM_UINT:
+	{
+		const unsigned int value = (unsigned int)ReadLongUnaligned (p);
+		return normalized ? value / 4294967295.0 : value;
+	}
+	case IQM_HALF:
+		return IQM_HalfToFloat ((uint16_t)ReadShortUnaligned (p));
+	case IQM_FLOAT:
+		return ReadFloatUnaligned (p);
+	case IQM_DOUBLE:
+	{
+		uint64_t bits = 0;
+		double	 value;
+		for (int i = 0; i < 8; i++)
+			bits |= (uint64_t)p[i] << (8 * i);
+		memcpy (&value, &bits, sizeof (value));
+		return value;
+	}
+	}
+	return 0.0;
+}
+
+/*
+================
+IQM_MakeJointMatrix
+
+translate * rotate * scale, relative to the parent joint. Exporters do not always write unit
+quaternions, so it is normalized here.
+================
+*/
+static void IQM_MakeJointMatrix (const float translate[3], const float rotate[4], const float scale[3], float out[12])
+{
+	vec4_t		quat;
+	const float length = sqrtf (rotate[0] * rotate[0] + rotate[1] * rotate[1] + rotate[2] * rotate[2] + rotate[3] * rotate[3]);
+	if (length > 0)
+	{
+		for (int i = 0; i < 4; i++)
+			quat[i] = rotate[i] / length;
+	}
+	else
+	{
+		quat[0] = quat[1] = quat[2] = 0;
+		quat[3] = 1;
+	}
+	GenMatrixPosQuat4Scale (translate, quat, scale, out);
+}
+
+static unsigned int IQM_CountChannels (uint32_t mask)
+{
+	unsigned int count = 0;
+	for (int c = 0; c < 10; c++)
+		if (mask & (1u << c))
+			count++;
+	return count;
+}
+
+/*
+================
+Mod_LoadIQMModel
+
+Returns false, with a warning, for a file it cannot use: every count and offset is checked
+against the file before it is read.
+================
+*/
+qboolean Mod_LoadIQMModel (qmodel_t *mod, const byte *buffer, size_t size)
+{
+	const char		*fname = mod->name;
+	iqmheader_t		 header;
+	aliashdr_t		*outhdr = NULL;
+	size_t			 hdrsize = 0;
+	size_t			 nummeshes = 0;
+	size_t			 numjoints;
+	size_t			 numframes;
+	skelbounds_t	 bounds;
+	iqmattrib_t		 position = {NULL}, texcoord = {NULL}, normal = {NULL}, blendindexes = {NULL}, blendweights = {NULL};
+	jointinfo_t		*joints = NULL;
+	jointpose_t		*base_poses = NULL;
+	jointpose_t		*skinning_joints = NULL;
+	iqmpose_t		*poses = NULL;
+	skelframeinfo_t *frameinfos = NULL;
+	byte			*vertexes = NULL;
+	unsigned short	*indexes = NULL;
+	unsigned short	*skeleton_indexes = NULL;
+	int				 num_skeleton_indexes = 0;
+
+	if (size < IQM_HEADER_SIZE || memcmp (buffer, IQM_MAGIC, sizeof (IQM_MAGIC)) != 0)
+		MD5ERROR ("%s is not an IQM file\n", fname);
+	IQM_ReadWords (&header, buffer + sizeof (IQM_MAGIC), sizeof (header));
+	if (header.version != IQM_VERSION)
+		MD5ERROR ("%s has IQM version %u, only %d is supported\n", fname, header.version, IQM_VERSION);
+	if (header.filesize < IQM_HEADER_SIZE || header.filesize > size)
+		MD5ERROR ("%s is truncated (%u bytes, its header says %u)\n", fname, (unsigned int)size, header.filesize);
+	size = header.filesize;
+
+	if (header.num_meshes == 0 || header.num_meshes > IQM_MAX_MESHES)
+		MD5ERROR ("%s has %u meshes (1 to %d supported)\n", fname, header.num_meshes, IQM_MAX_MESHES);
+	if (header.num_vertexes == 0 || header.num_vertexes > IQM_MAX_VERTEXES)
+		MD5ERROR ("%s has %u vertices\n", fname, header.num_vertexes);
+	if (header.num_triangles == 0 || header.num_triangles > IQM_MAX_TRIANGLES)
+		MD5ERROR ("%s has %u triangles\n", fname, header.num_triangles);
+	if (header.num_joints > IQM_MAX_JOINTS)
+		MD5ERROR ("%s has %u joints (%d supported)\n", fname, header.num_joints, IQM_MAX_JOINTS);
+	if (header.num_vertexarrays > IQM_MAX_VERTEXARRAYS)
+		MD5ERROR ("%s has %u vertex arrays\n", fname, header.num_vertexarrays);
+	if (header.num_frames > MAXALIASFRAMES)
+		MD5ERROR ("%s has %u frames (%d supported)\n", fname, header.num_frames, MAXALIASFRAMES);
+	if (header.num_anims > IQM_MAX_ANIMS)
+		MD5ERROR ("%s has %u animations\n", fname, header.num_anims);
+	if (header.num_frames && (header.num_joints == 0 || header.num_poses != header.num_joints))
+		MD5ERROR ("%s has %u poses for %u joints\n", fname, header.num_poses, header.num_joints);
+	if (header.num_poses > header.num_joints || header.num_framechannels > header.num_poses * 10)
+		MD5ERROR ("%s has bad pose counts\n", fname);
+	if (!IQM_InFile (header.ofs_text, header.num_text, 1, size) || (header.num_text && buffer[header.ofs_text + header.num_text - 1] != 0))
+		MD5ERROR ("%s has a bad text block\n", fname);
+	if (!IQM_InFile (header.ofs_meshes, header.num_meshes, sizeof (iqmmesh_t), size) ||
+		!IQM_InFile (header.ofs_vertexarrays, header.num_vertexarrays, sizeof (iqmvertexarray_t), size) ||
+		!IQM_InFile (header.ofs_triangles, header.num_triangles, sizeof (uint32_t) * 3, size) ||
+		!IQM_InFile (header.ofs_joints, header.num_joints, sizeof (iqmjoint_t), size) ||
+		!IQM_InFile (header.ofs_poses, header.num_poses, sizeof (iqmpose_t), size) ||
+		!IQM_InFile (header.ofs_anims, header.num_anims, sizeof (iqmanim_t), size) ||
+		!IQM_InFile (header.ofs_frames, (uint64_t)header.num_frames * header.num_framechannels, sizeof (uint16_t), size) ||
+		(header.ofs_bounds && !IQM_InFile (header.ofs_bounds, header.num_frames, sizeof (iqmbounds_t), size)))
+		MD5ERROR ("%s points outside the file\n", fname);
+
+	// 1. vertex arrays: only the attributes the skeletal vertex uses
+	for (uint32_t i = 0; i < header.num_vertexarrays; i++)
+	{
+		iqmvertexarray_t array;
+		iqmattrib_t		*attrib;
+
+		IQM_ReadWords (&array, buffer + header.ofs_vertexarrays + i * sizeof (array), sizeof (array));
+		switch (array.type)
+		{
+		case IQM_POSITION:
+			attrib = &position;
+			break;
+		case IQM_TEXCOORD:
+			attrib = &texcoord;
+			break;
+		case IQM_NORMAL:
+			attrib = &normal;
+			break;
+		case IQM_BLENDINDEXES:
+			attrib = &blendindexes;
+			break;
+		case IQM_BLENDWEIGHTS:
+			attrib = &blendweights;
+			break;
+		default:
+			continue;
+		}
+		if (array.format >= IQM_NUM_FORMATS || array.size == 0 || array.size > IQM_MAX_ATTRIB_SIZE ||
+			!IQM_InFile (array.offset, (uint64_t)header.num_vertexes * array.size, iqm_format_sizes[array.format], size))
+			MD5ERROR ("%s has a bad vertex array (type %u)\n", fname, array.type);
+		attrib->data = buffer + array.offset;
+		attrib->format = array.format;
+		attrib->size = array.size;
+	}
+	if (!position.data || position.size < 3)
+		MD5ERROR ("%s has no vertex positions\n", fname);
+	const qboolean blended = blendindexes.data && blendweights.data && header.num_joints > 0;
+	const uint32_t numinfluences = blended ? q_min (blendindexes.size, blendweights.size) : 0;
+
+	// 2. joints: absolute bind pose and its inverse
+	numjoints = header.num_joints ? header.num_joints : 1;
+	joints = (jointinfo_t *)Mem_Alloc (sizeof (*joints) * numjoints);
+	base_poses = (jointpose_t *)Mem_Alloc (sizeof (*base_poses) * numjoints);
+	if (header.num_joints == 0)
+	{
+		// a static mesh: everything follows one root joint at the origin
+		static const float translate[3] = {0, 0, 0}, rotate[4] = {0, 0, 0, 1}, scale[3] = {1, 1, 1};
+		joints[0].parent = joints[0].poseparent = -1;
+		q_strlcpy (joints[0].name, "root", sizeof (joints[0].name));
+		IQM_MakeJointMatrix (translate, rotate, scale, base_poses[0].mat);
+		memcpy (joints[0].inverse.mat, base_poses[0].mat, sizeof (jointpose_t));
+	}
+	for (uint32_t j = 0; j < header.num_joints; j++)
+	{
+		iqmjoint_t joint;
+		IQM_ReadWords (&joint, buffer + header.ofs_joints + j * sizeof (joint), sizeof (joint));
+		// parents come first, so each pose is built in a single pass
+		if (joint.parent < -1 || joint.parent >= (int32_t)j)
+			MD5ERROR ("%s: joint %u has a bad parent\n", fname, j);
+		joints[j].parent = joints[j].poseparent = joint.parent;
+		q_strlcpy (joints[j].name, IQM_String (&header, buffer, joint.name), sizeof (joints[j].name));
+
+		float local[12];
+		IQM_MakeJointMatrix (joint.translate, joint.rotate, joint.scale, local);
+		if (joint.parent < 0)
+			memcpy (base_poses[j].mat, local, sizeof (local));
+		else
+			R_ConcatTransforms ((void *)base_poses[joint.parent].mat, (void *)local, (void *)base_poses[j].mat);
+		if (!Matrix3x4_Invert_General (base_poses[j].mat, joints[j].inverse.mat))
+			MD5ERROR ("%s: joint \"%s\" has a degenerate bind pose\n", fname, joints[j].name);
+	}
+
+	// 3. frames: one block of absolute joint matrices per frame, then the inverse bind pose
+	numframes = header.num_frames ? header.num_frames : 1;
+	skinning_joints = (jointpose_t *)Mem_Alloc (sizeof (jointpose_t) * numjoints * (numframes + 1));
+	frameinfos = (skelframeinfo_t *)Mem_Alloc (sizeof (*frameinfos) * numframes);
+	if (header.num_frames == 0)
+	{
+		memcpy (skinning_joints, base_poses, sizeof (jointpose_t) * numjoints);
+		Skel_DescribeFrames (frameinfos, 1, 0, "bindpose");
+	}
+	else
+	{
+		unsigned int channels = 0;
+		poses = (iqmpose_t *)Mem_Alloc (sizeof (*poses) * numjoints);
+		for (uint32_t j = 0; j < header.num_poses; j++)
+		{
+			IQM_ReadWords (&poses[j], buffer + header.ofs_poses + j * sizeof (iqmpose_t), sizeof (iqmpose_t));
+			if (poses[j].parent < -1 || poses[j].parent >= (int32_t)j)
+				MD5ERROR ("%s: pose %u has a bad parent\n", fname, j);
+			channels += IQM_CountChannels (poses[j].mask);
+		}
+		if (channels != header.num_framechannels)
+			MD5ERROR ("%s: the poses animate %u channels, the frames have %u\n", fname, channels, header.num_framechannels);
+
+		const byte *framedata = buffer + header.ofs_frames;
+		for (uint32_t f = 0; f < header.num_frames; f++)
+		{
+			jointpose_t *out_pose = skinning_joints + f * numjoints;
+			for (uint32_t j = 0; j < header.num_poses; j++)
+			{
+				const iqmpose_t *pose = &poses[j];
+				float			 channel[10];
+				float			 local[12];
+				for (int c = 0; c < 10; c++)
+				{
+					channel[c] = pose->channeloffset[c];
+					if (pose->mask & (1u << c))
+					{
+						channel[c] += (unsigned short)ReadShortUnaligned (framedata) * pose->channelscale[c];
+						framedata += sizeof (uint16_t);
+					}
+				}
+				IQM_MakeJointMatrix (channel, channel + 3, channel + 7, local);
+				if (pose->parent < 0)
+					memcpy (out_pose[j].mat, local, sizeof (local));
+				else
+					R_ConcatTransforms ((void *)out_pose[pose->parent].mat, (void *)local, (void *)out_pose[j].mat);
+			}
+		}
+		SAFE_FREE (poses);
+
+		// frames outside any animation keep a generic name
+		Skel_DescribeFrames (frameinfos, numframes, 0, "frame");
+		for (uint32_t a = 0; a < header.num_anims; a++)
+		{
+			iqmanim_t anim;
+			IQM_ReadWords (&anim, buffer + header.ofs_anims + a * sizeof (anim), sizeof (anim));
+			if (anim.first_frame > numframes || anim.num_frames > numframes - anim.first_frame)
+				MD5ERROR ("%s: animation %u has frames outside the file\n", fname, a);
+			if (anim.num_frames == 0)
+				continue;
+			const char *anim_name = IQM_String (&header, buffer, anim.name);
+			Skel_DescribeFrames (frameinfos + anim.first_frame, anim.num_frames, anim.framerate, anim_name);
+			Skel_ReportAnimation (fname, anim_name, anim.first_frame, anim.num_frames, anim.framerate, (anim.flags & IQM_LOOP) != 0);
+		}
+	}
+	for (size_t j = 0; j < numjoints; j++)
+		memcpy (skinning_joints[numframes * numjoints + j].mat, joints[j].inverse.mat, sizeof (jointpose_t));
+
+	// skeleton lines for r_showbones-style debugging, from each joint to its parent
+	for (size_t j = 0; j < numjoints; j++)
+		if (joints[j].parent >= 0)
+			num_skeleton_indexes += 2;
+	if (num_skeleton_indexes)
+	{
+		skeleton_indexes = (unsigned short *)Mem_Alloc (sizeof (*skeleton_indexes) * num_skeleton_indexes);
+		for (size_t j = 0, out_index = 0; j < numjoints; j++)
+		{
+			if (joints[j].parent < 0)
+				continue;
+			skeleton_indexes[out_index++] = (unsigned short)joints[j].parent;
+			skeleton_indexes[out_index++] = (unsigned short)j;
+		}
+	}
+
+	// 4. meshes, each one a surface
+	nummeshes = header.num_meshes;
+	hdrsize = sizeof (*outhdr) - sizeof (outhdr->frames) + sizeof (outhdr->frames) * numframes;
+	outhdr = (aliashdr_t *)Mem_Alloc (hdrsize * nummeshes);
+	Skel_BeginBounds (mod, &bounds);
+
+	for (uint32_t m = 0; m < nummeshes; m++)
+	{
+		iqmmesh_t	mesh;
+		aliashdr_t *surf = (aliashdr_t *)((byte *)outhdr + m * hdrsize);
+
+		IQM_ReadWords (&mesh, buffer + header.ofs_meshes + m * sizeof (mesh), sizeof (mesh));
+		surf->nextsurface = (m + 1 < nummeshes) ? (aliashdr_t *)((byte *)outhdr + (m + 1) * hdrsize) : NULL;
+		if (mesh.num_vertexes == 0 || mesh.num_vertexes > MAXALIASVERTS || mesh.first_vertex > header.num_vertexes ||
+			mesh.num_vertexes > header.num_vertexes - mesh.first_vertex)
+			MD5ERROR ("%s: mesh %u has bad vertices\n", fname, m);
+		if (mesh.num_triangles == 0 || mesh.first_triangle > header.num_triangles || mesh.num_triangles > header.num_triangles - mesh.first_triangle)
+			MD5ERROR ("%s: mesh %u has bad triangles\n", fname, m);
+
+		surf->numjoints = numjoints;
+		Skel_SetupSurfaceFrames (surf, frameinfos, numframes);
+		surf->numverts_vbo = surf->numverts = mesh.num_vertexes;
+		surf->numtris = mesh.num_triangles;
+		surf->numindexes = mesh.num_triangles * 3;
+
+		// the vertex layout follows the largest number of influences in the mesh
+		unsigned int max_mesh_influences = 1;
+		for (uint32_t v = 0; v < mesh.num_vertexes && blended; v++)
+		{
+			unsigned int count = 0;
+			for (uint32_t k = 0; k < numinfluences; k++)
+				if (IQM_ReadAttrib (&blendweights, mesh.first_vertex + v, k, true) > 0)
+					count++;
+			max_mesh_influences = q_max (max_mesh_influences, count);
+		}
+		surf->poseverttype = (max_mesh_influences > NUM_JOINT_INFLUENCES_4_WEIGHT) ? PV_MD5_8 : PV_MD5;
+		const int	 max_slots = (surf->poseverttype == PV_MD5_8) ? NUM_JOINT_INFLUENCES_8_WEIGHT : NUM_JOINT_INFLUENCES_4_WEIGHT;
+		const size_t vertex_size = (surf->poseverttype == PV_MD5_8) ? sizeof (md5vert8_t) : sizeof (md5vert_t);
+
+		vertexes = (byte *)Mem_Alloc (vertex_size * surf->numverts);
+		indexes = (unsigned short *)Mem_Alloc (sizeof (*indexes) * surf->numindexes);
+
+		for (uint32_t v = 0; v < mesh.num_vertexes; v++)
+		{
+			const size_t source = mesh.first_vertex + v;
+			byte		*vertex = vertexes + v * vertex_size;
+			md5vert_t	*vert = (md5vert_t *)vertex;
+			float		 weights[NUM_JOINT_INFLUENCES_8_WEIGHT] = {0.0f};
+			size_t		 joint_indices[NUM_JOINT_INFLUENCES_8_WEIGHT] = {0};
+			vec4_t		 joint_positions[NUM_JOINT_INFLUENCES_8_WEIGHT] = {{0.0f}};
+			vec4_t		 position1;
+			int			 count = 0;
+
+			for (int k = 0; k < 3; k++)
+				position1[k] = vert->xyz[k] = (float)IQM_ReadAttrib (&position, source, k, false);
+			position1[3] = 1;
+			vert->st[0] = (float)IQM_ReadAttrib (&texcoord, source, 0, false);
+			vert->st[1] = (float)IQM_ReadAttrib (&texcoord, source, 1, false);
+			for (int k = 0; k < 3; k++)
+				vert->norm[k] = (float)IQM_ReadAttrib (&normal, source, k, false);
+
+			for (uint32_t k = 0; k < numinfluences; k++)
+			{
+				const double weight = IQM_ReadAttrib (&blendweights, source, k, true);
+				if (!(weight > 0))
+					continue;
+				const double joint_index = IQM_ReadAttrib (&blendindexes, source, k, false);
+				if (!(joint_index >= 0 && joint_index < (double)numjoints))
+					MD5ERROR ("%s: vertex %u uses a joint out of range\n", fname, (unsigned int)source);
+
+				// keep the strongest influences when there are more than the layout stores
+				int slot = count;
+				if (count < max_slots)
+					count++;
+				else
+				{
+					slot = 0;
+					for (int s = 1; s < max_slots; s++)
+						if (weights[s] < weights[slot])
+							slot = s;
+					if (weights[slot] >= weight)
+						continue;
+				}
+				weights[slot] = (float)weight;
+				joint_indices[slot] = (size_t)joint_index;
+			}
+			if (count == 0)
+			{
+				// unweighted vertices follow the first joint
+				weights[0] = 1;
+				joint_indices[0] = 0;
+				count = 1;
+			}
+			for (int k = 0; k < count; k++)
+			{
+				vec3_t local;
+				Matrix3x4_RM_Transform4 (joints[joint_indices[k]].inverse.mat, position1, local);
+				for (int c = 0; c < 3; c++)
+					joint_positions[k][c] = local[c] * weights[k];
+				joint_positions[k][3] = weights[k];
+			}
+			Skel_StoreVertexInfluences (vertex, surf->poseverttype, weights, joint_indices, joint_positions);
+			if (!header.ofs_bounds || !header.num_frames)
+				Skel_AddBoundsPoint (mod, &bounds, vert->xyz);
+		}
+
+		for (uint32_t t = 0; t < mesh.num_triangles; t++)
+		{
+			uint32_t triangle[3];
+			IQM_ReadWords (triangle, buffer + header.ofs_triangles + (size_t)(mesh.first_triangle + t) * sizeof (triangle), sizeof (triangle));
+			for (int k = 0; k < 3; k++)
+			{
+				if (triangle[k] < mesh.first_vertex || triangle[k] - mesh.first_vertex >= mesh.num_vertexes)
+					MD5ERROR ("%s: mesh %u has a triangle outside its vertices\n", fname, m);
+				indexes[t * 3 + k] = (unsigned short)(triangle[k] - mesh.first_vertex);
+			}
+		}
+		if (!normal.data || normal.size < 3)
+			MD5_ComputeNormals (vertexes, vertex_size, surf->numverts, indexes, surf->numindexes);
+
+		const char *material = IQM_String (&header, buffer, mesh.material);
+		surf->numskins = Skel_LoadSurfaceSkins (mod, surf, m, nummeshes, material);
+		if (surf->numskins == 0)
+			Con_Warning ("IQM: %s, no skins found for mesh '%s' (material '%s')\n", fname, IQM_String (&header, buffer, mesh.name), material);
+
+		GLMesh_UploadBuffers (mod, surf, indexes, vertexes, NULL, skinning_joints, m == 0 ? skeleton_indexes : NULL, m == 0 ? num_skeleton_indexes : 0);
+		SAFE_FREE (vertexes);
+		SAFE_FREE (indexes);
+	}
+
+	// animated bounds cover the whole motion, the bind pose may not
+	if (header.ofs_bounds && header.num_frames)
+	{
+		for (uint32_t f = 0; f < header.num_frames; f++)
+		{
+			iqmbounds_t frame_bounds;
+			IQM_ReadWords (&frame_bounds, buffer + header.ofs_bounds + f * sizeof (frame_bounds), sizeof (frame_bounds));
+			for (int corner = 0; corner < 8; corner++)
+			{
+				const vec3_t point = {
+					(corner & 1) ? frame_bounds.bbmax[0] : frame_bounds.bbmin[0], (corner & 2) ? frame_bounds.bbmax[1] : frame_bounds.bbmin[1],
+					(corner & 4) ? frame_bounds.bbmax[2] : frame_bounds.bbmin[2]};
+				Skel_AddBoundsPoint (mod, &bounds, point);
+			}
+		}
+	}
+
+	Skel_FinishModel (mod, outhdr, &bounds);
+
+	SAFE_FREE (skeleton_indexes);
+	SAFE_FREE (frameinfos);
+	SAFE_FREE (skinning_joints);
+	SAFE_FREE (base_poses);
+	SAFE_FREE (joints);
+	return true;
+
+error:
+	SAFE_FREE (vertexes);
+	SAFE_FREE (indexes);
+	SAFE_FREE (poses);
+	SAFE_FREE (skeleton_indexes);
+	SAFE_FREE (frameinfos);
+	SAFE_FREE (skinning_joints);
+	SAFE_FREE (base_poses);
+	SAFE_FREE (joints);
+	Skel_FreeSurfaces (outhdr, nummeshes, hdrsize);
+	mod->extradata[PV_MD5] = NULL;
+	return false;
+}

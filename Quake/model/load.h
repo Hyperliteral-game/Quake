@@ -32,6 +32,7 @@ void	 Mod_LoadSpriteModel (qmodel_t *mod, void *buffer);
 void	 Mod_LoadBrushModel (qmodel_t *mod, const char *loadname, void *buffer);
 void	 Mod_LoadAliasModel (qmodel_t *mod, void *buffer);
 qboolean Mod_LoadMD5MeshModel (qmodel_t *mod, const void *buffer);
+qboolean Mod_LoadIQMModel (qmodel_t *mod, const byte *buffer, size_t size);
 void	 Mod_LoadMD3Model (qmodel_t *mod, const void *buffer);
 
 qmodel_t *Mod_FindName (const char *name);

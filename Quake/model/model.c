@@ -537,12 +537,13 @@ static qmodel_t *Mod_LoadModel (qmodel_t *mod, qboolean crash)
 	unsigned int md5_enhanced_path_id = 0;
 	unsigned int md3_enhanced_path_id = 0;
 
-	byte *buf = NULL;
+	byte	   *buf = NULL;
+	qfilesize_t buf_size = 0;
 
 	char md3_name[MAX_QPATH], md5_name[MAX_QPATH];
 
 	// 1. Load the original model buffer:
-	buf = COM_LoadFile (mod->name, &mod->path_id);
+	buf = COM_LoadFileWithSize (mod->name, &mod->path_id, &buf_size);
 
 	if (!buf)
 	{
@@ -628,7 +629,7 @@ static qmodel_t *Mod_LoadModel (qmodel_t *mod, qboolean crash)
 	// 5. Finally, Load the original model, calling the appropriate loader:
 	mod->needload = false;
 
-	mod_type = (buf[0] | (buf[1] << 8) | (buf[2] << 16) | (buf[3] << 24));
+	mod_type = (buf_size >= 4) ? (buf[0] | (buf[1] << 8) | (buf[2] << 16) | (buf[3] << 24)) : 0;
 	switch (mod_type)
 	{
 	case IDPOLYHEADER:
@@ -647,6 +648,17 @@ static qmodel_t *Mod_LoadModel (qmodel_t *mod, qboolean crash)
 		if (!Mod_LoadMD5MeshModel (mod, (const void *)buf))
 		{
 			// a broken file stops the map, not the program: the warning above says what is wrong
+			Mem_Free (buf);
+			mod->needload = true;
+			Host_Error ("Mod_LoadModel: failed to load %s", mod->name);
+		}
+	}
+	break;
+
+	case IDIQMHEADER:
+	{
+		if (!Mod_LoadIQMModel (mod, buf, buf_size))
+		{
 			Mem_Free (buf);
 			mod->needload = true;
 			Host_Error ("Mod_LoadModel: failed to load %s", mod->name);
