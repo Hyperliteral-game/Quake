@@ -285,9 +285,12 @@ void() door_link =
 	if (self.enemy)
 		return;		// already linked by an earlier door
 
+	// An unlinked door is a group of its own and gets no proximity field:
+	// it opens only when used, shot or touched with its key.
 	if (self.spawnflags & DOOR_DONT_LINK)
 	{
 		self.owner = self.enemy = self;
+		return;
 	}
 	else
 	{
@@ -372,10 +375,6 @@ void() door_link =
 		}
 		return;
 	}
-
-	// a single door that opens by proximity
-	if (!self.health && !self.targetname && !self.items)
-		door_spawn_field (door_closed_mins (self), door_closed_maxs (self));
 };
 
 /*
