@@ -303,6 +303,49 @@ void() PM_WallFriction =
 };
 
 /*
+	Unstick
+	Shift the player 2 units in each of the 8 flat directions and retry a short
+	move with his old speed. The first shift that lets him get more than 4 units
+	away is kept. Returns the clip flags of that move, or 7 when nothing helped.
+*/
+float(vector oldvel) PM_TryUnstick =
+{
+	local vector start, nudge;
+	local float n, clip;
+
+	start = self.origin;
+	n = 0;
+	while (n < 8)
+	{
+		// four straight directions first, then the four diagonals
+		if (n == 0) nudge = '2 0 0';
+		else if (n == 1) nudge = '0 2 0';
+		else if (n == 2) nudge = '-2 0 0';
+		else if (n == 3) nudge = '0 -2 0';
+		else if (n == 4) nudge = '2 2 0';
+		else if (n == 5) nudge = '-2 2 0';
+		else if (n == 6) nudge = '2 -2 0';
+		else nudge = '-2 -2 0';
+
+		PM_PushTo (self.origin + nudge);
+
+		self.velocity_x = oldvel_x;
+		self.velocity_y = oldvel_y;
+		self.velocity_z = 0;
+		clip = PM_FlyMove (0.1);
+
+		if (fabs (self.origin_x - start_x) > 4 || fabs (self.origin_y - start_y) > 4)
+			return clip;
+
+		self.origin = start;
+		n = n + 1;
+	}
+
+	self.velocity = '0 0 0';
+	return 7;
+};
+
+/*
 	Walk move
 	A slide move that also climbs steps up to PM_STEPSIZE high: when the plain
 	move hits a wall, the move is retried from PM_STEPSIZE higher and then
@@ -345,6 +388,12 @@ void() PM_WalkMove =
 	self.velocity_y = oldvel_y;
 	self.velocity_z = 0;
 	clip = PM_FlyMove (frametime);
+
+	// Still clipped after the step up and hardly moved sideways: the box is
+	// caught on an edge, often by the limited precision of the clip hulls.
+	if (clip)
+	if (fabs (self.origin_x - oldorg_x) < 0.03125 && fabs (self.origin_y - oldorg_y) < 0.03125)
+		clip = PM_TryUnstick (oldvel);
 
 	// extra friction when running into a wall while looking at it
 	if (clip & 2)
