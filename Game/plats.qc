@@ -62,10 +62,15 @@ void() Lift_Ascend =
 	dprint("\n");
 };
 
+// Called by the physics (self = lift, other = the entity in the way): hurt it a little
+// and back off, so nobody gets stuck under or on top of a lift.
 void() Lift_Blocked =
 {
 	if (other.takedamage)
-		T_Damage(other, self, self, 2);
+	{
+		other.deathtype = "squish";
+		T_Damage(other, self, self, 1);
+	}
 
 	if (self.state == STATE_UP)
 		Lift_Descend();
@@ -94,13 +99,12 @@ void() Lift_SensorTouch =
 	self = oself;
 };
 
+// A targeted lift waits at the top until fired once; then it comes down and works
+// like any other lift through its sensor.
 void() Lift_Use =
 {
 	self.use = SUB_Null;
-	if (self.state == STATE_RAISED || self.state == STATE_UP)
-		Lift_Descend();
-	else
-		Lift_Ascend();
+	Lift_Descend();
 };
 
 void() Lift_CreateSensor =
@@ -115,22 +119,26 @@ void() Lift_CreateSensor =
 	sensor.solid = SOLID_TRIGGER;
 	sensor.touch = Lift_SensorTouch;
 
-	smin = self.mins + '24 24 0';
-	smax = self.maxs + '-24 -24 8';
+	// The sensor covers the lift top inset by 25 units, from the lowered top surface
+	// up to 8 units above the raised one. LIFT_START_LOW keeps only the bottom slice,
+	// so the lift is called only from below.
+	smin = self.mins + '25 25 0';
+	smax = self.maxs - '25 25 -8';
 	smin_z = smax_z - ((self.pos1_z - self.pos2_z) + 8);
 
 	if (self.spawnflags & LIFT_START_LOW)
 		smax_z = smin_z + 8;
 
-	if (self.size_x <= 48)
+	// narrow lifts get a 1 unit wide sensor through the middle
+	if (self.size_x <= 50)
 	{
-		smin_x = (self.mins_x + self.maxs_x) * 0.5 - 8;
-		smax_x = smin_x + 8;
+		smin_x = (self.mins_x + self.maxs_x) * 0.5;
+		smax_x = smin_x + 1;
 	}
-	if (self.size_y <= 48)
+	if (self.size_y <= 50)
 	{
-		smin_y = (self.mins_y + self.maxs_y) * 0.5 - 8;
-		smax_y = smin_y + 8;
+		smin_y = (self.mins_y + self.maxs_y) * 0.5;
+		smax_y = smin_y + 1;
 	}
 
 	setsize(sensor, smin, smax);
@@ -148,6 +156,9 @@ void() func_plat =
 		self.lift_wait = 3.0;
 	else
 		self.lift_wait = self.wait;
+
+	if (!self.sounds)
+		self.sounds = 2;	// the medium lift sound is the default
 
 	if (self.sounds == 1)
 	{
@@ -185,7 +196,8 @@ void() func_plat =
 
 	if (self.targetname != "")
 	{
-		self.state = STATE_RAISED;
+		// STATE_UP (not RAISED) so the sensor ignores the lift until it has been fired
+		self.state = STATE_UP;
 		self.use = Lift_Use;
 	}
 	else
@@ -197,18 +209,41 @@ void() func_plat =
 
 // --- Waypoint platform (func_train) ---
 
+void() Track_Init;
+
+// Called by the physics (self = train, other = the entity in the way). The train keeps
+// going, so the damage is limited to twice a second.
 void() Track_Blocked =
 {
+	if (time < self.attack_finished)
+		return;
+	self.attack_finished = time + 0.5;
 	if (other.takedamage && self.dmg)
+	{
+		other.deathtype = "squish";
 		T_Damage(other, self, self, self.dmg);
+	}
 };
 
+// Arrived at a corner: stop for the corner's wait, or go straight on.
+// wait -1 parks the train at this corner for good.
 void() Track_Wait =
 {
-	if (self.wait > 0)
+	if (self.wait == -1)
+	{
+		if (self.noise != "")
+			sound(self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
+		return;
+	}
+
+	if (self.wait)
+	{
 		self.nextthink = self.ltime + self.wait;
+		if (self.noise != "")
+			sound(self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
+	}
 	else
-		self.nextthink = self.ltime + 0.05;
+		self.nextthink = self.ltime + 0.1;
 
 	self.think = Track_Step;
 };
@@ -219,9 +254,11 @@ void() Track_Step =
 
 	node = find(world, targetname, self.target);
 	if (!node)
-		return;
+		objerror("func_train: no next path_corner");
 
 	self.target = node.target;
+	if (!self.target)
+		objerror("func_train: path_corner without a target");
 	self.wait = node.wait;
 
 	if (self.noise1 != "")
@@ -230,9 +267,10 @@ void() Track_Step =
 	SUB_CalcMove(node.origin - self.mins, self.lift_speed, Track_Wait);
 };
 
+// A targeted train sits on its first corner until fired; later uses do nothing.
 void() Track_Use =
 {
-	if (self.think != Track_Step)
+	if (self.think != Track_Init)
 		return;
 	Track_Step();
 };
@@ -243,7 +281,7 @@ void() Track_Init =
 
 	first_node = find(world, targetname, self.target);
 	if (!first_node)
-		return;
+		objerror("func_train: first path_corner not found");
 
 	self.target = first_node.target;
 	setorigin(self, first_node.origin - self.mins);
@@ -263,7 +301,9 @@ void() func_train =
 		self.lift_speed = self.speed;
 
 	if (!self.target)
-		return;
+		objerror("func_train without a target");
+	if (!self.dmg)
+		self.dmg = 2;	// crush damage
 
 	if (self.sounds == 1)
 	{
