@@ -647,10 +647,13 @@ static qmodel_t *Mod_LoadModel (qmodel_t *mod, qboolean crash)
 		assert (md5_enhanced_path_id == 0);
 		if (!Mod_LoadMD5MeshModel (mod, (const void *)buf))
 		{
-			// a broken file stops the map, not the program: the warning above says what is wrong
+			// a broken file stops the map, not the program: the warning above says what is wrong.
+			// A caller that can do without the model gets NULL, as for a missing file.
 			Mem_Free (buf);
 			mod->needload = true;
-			Host_Error ("Mod_LoadModel: failed to load %s", mod->name);
+			if (crash)
+				Host_Error ("Mod_LoadModel: failed to load %s", mod->name);
+			return NULL;
 		}
 	}
 	break;
@@ -661,7 +664,9 @@ static qmodel_t *Mod_LoadModel (qmodel_t *mod, qboolean crash)
 		{
 			Mem_Free (buf);
 			mod->needload = true;
-			Host_Error ("Mod_LoadModel: failed to load %s", mod->name);
+			if (crash)
+				Host_Error ("Mod_LoadModel: failed to load %s", mod->name);
+			return NULL;
 		}
 	}
 	break;
