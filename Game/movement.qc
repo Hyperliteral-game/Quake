@@ -912,6 +912,12 @@ void() PM_PlayerPreThink =
 {
 	local float alive, falling, fall_speed, wasonground, startz;
 
+	// The engine runs PlayerPreThink for a connected client before
+	// PutClientInServer has placed it, while the edict still has no size and
+	// sits at the world origin. Nothing must move it until it has spawned.
+	if (self.classname != "player")
+		return;
+
 	// The noclip and fly cheats stay with the engine: its commands toggle by
 	// comparing movetype and switch back to MOVETYPE_WALK when turned off.
 	// Leaving those movetypes alone keeps the toggles, messages and the
