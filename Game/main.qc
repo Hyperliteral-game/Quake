@@ -49,6 +49,19 @@ void() precaches =
  precache_sound ("items/itembk2.wav");
  precache_model("progs/v_axe.mdl");
  precache_model("progs/v_shot.mdl");
+ precache_model ("progs/gib1.mdl"); // gibs
+ precache_model ("progs/gib2.mdl");
+ precache_model ("progs/gib3.mdl");
+ precache_model ("progs/h_player.mdl"); // player head
+ precache_sound ("player/gib.wav");
+ precache_sound ("player/udeath.wav");
+ precache_sound ("player/teledth1.wav"); // telefrag
+ precache_sound ("items/protect3.wav"); // invulnerability absorbs a hit
+ precache_sound ("player/inh2o.wav"); // entering liquids
+ precache_sound ("player/inlava.wav");
+ precache_sound ("player/slmbrn2.wav");
+ precache_sound ("player/gasp1.wav"); // surfacing
+ precache_sound ("player/gasp2.wav");
 };
 void() InitTrigger =
 {
