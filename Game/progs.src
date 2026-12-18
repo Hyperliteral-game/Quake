@@ -17,6 +17,18 @@ player.qc                                           // Player Animations
 ai.qc                                               // AI
 fight.qc                                            // Monster attack checks
 monster_army.qc                                     // npc
+monster_dog.qc                                      // Rottweiler
+monster_knight.qc                                   // Knight
+monster_hknight.qc                                  // Hell knight
+monster_ogre.qc                                     // Ogre
+monster_wizard.qc                                   // Scrag
+monster_zombie.qc                                   // Zombie
+monster_demon.qc                                    // Fiend
+monster_shambler.qc                                 // Shambler
+monster_enforcer.qc                                 // Enforcer
+monster_fish.qc                                     // Rotfish
+monster_shalrath.qc                                 // Vore
+monster_tarbaby.qc                                  // Spawn
 client.qc                                           // Client subroutines
 misc.qc                                             // Misc Entities
 plats.qc                                            // Plats Entities
