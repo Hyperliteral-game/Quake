@@ -21,4 +21,5 @@ misc.qc                                             // Misc Entities
 doors.qc                                            // Doors and secret doors
 plats.qc                                            // Plats Entities
 triggers.qc                                         // Triggers
+world.qc                                            // Markers, traps and props
 dummys.qc                                           // Null spawn functions 

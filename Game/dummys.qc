@@ -1,12 +1,5 @@
 // General Junk
-void() misc_explobox            = {remove(self);};
-void() misc_explobox2           = {remove(self);};
-void() trap_spikeshooter        = {remove(self);};
-void() trap_shooter             = {remove(self);};
-void() func_bossgate            = {remove(self);};
 void() info_intermission        = {remove(self);};
-void() info_null                = {remove(self);};
-void() path_corner              = {remove(self);};
 
 // Triggers
 void() trigger_changelevel      = {remove(self);};
