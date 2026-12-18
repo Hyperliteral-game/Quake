@@ -320,8 +320,8 @@ void() tdeath_touch =
 // frag anyone who teleports in on top of an invincible player
 	if (other.classname == "player")
 	{
-		//if (other.invincible_finished > time)
-			//self.classname = "teledeath2";
+		if (other.invincible_finished > time)
+			self.classname = "teledeath2";	// telefragging a pentagram holder kills the arriving one
 		if (self.owner.classname != "player")
 		{	// other monsters explode themselves
 			T_Damage (self.owner, self, self, 50000);
@@ -379,6 +379,7 @@ local vector	org;
 	if (other.health <= 0 || other.solid != SOLID_SLIDEBOX)
 		return;
 
+	activator = other;
 	SUB_UseTargets ();
 
 // put a tfog where the player was
@@ -413,7 +414,8 @@ local vector	org;
 			other.flags = other.flags - FL_ONGROUND;
 		other.velocity = v_forward * 300;
 	}
-	other.flags = other.flags - other.flags & FL_ONGROUND;
+	// parentheses needed: '-' binds tighter than '&', which cleared every flag
+	other.flags = other.flags - (other.flags & FL_ONGROUND);
 };
 
 /*QUAKED info_teleport_destination (.5 .5 .5) (-8 -8 -8) (8 8 32)
@@ -500,13 +502,14 @@ void() trigger_onlyregistered_touch =
 {
 	if (other.classname != "player")
 		return;
-	//if (self.attack_finished > time)
-		//return;
+	if (self.attack_finished > time)
+		return;
 
-	//self.attack_finished = time + 2;
+	self.attack_finished = time + 2;
 	if (cvar("registered"))
 	{
 		self.message = "";
+		activator = other;
 		SUB_UseTargets ();
 		remove (self);
 	}
@@ -575,14 +578,17 @@ void() trigger_push_touch =
 	else if (other.health > 0)
 	{
 		other.velocity = self.speed * self.movedir * 10;
-		//if (other.classname == "player")
-		//{
-			//if (other.fly_sound < time)
-			//{
-			//	other.fly_sound = time + 1.5;
-			//	sound (other, CHAN_AUTO, "ambience/windfly.wav", 1, ATTN_NORM);
-			//}
-		//}
+		if (other.classname == "player")
+		{
+			// players move in the gamecode, which only leaves the ground when FL_ONGROUND is cleared
+			if (other.flags & FL_ONGROUND)
+				other.flags = other.flags - FL_ONGROUND;
+			if (other.fly_sound < time)
+			{
+				other.fly_sound = time + 1.5;
+				sound (other, CHAN_AUTO, "ambience/windfly.wav", 1, ATTN_NORM);
+			}
+		}
 	}
 	if (self.spawnflags & PUSH_ONCE)
 		remove(self);
@@ -605,7 +611,8 @@ void() trigger_push =
 
 void() trigger_monsterjump_touch =
 {
-	if ( other.flags & (FL_MONSTER | FL_FLY | FL_SWIM) != FL_MONSTER )
+	// parentheses needed: '!=' binds tighter than '&', which let players and flyers through
+	if ( (other.flags & (FL_MONSTER | FL_FLY | FL_SWIM)) != FL_MONSTER )
 		return;
 
 // set XY even if not on ground, so the jump will clear lips
