@@ -183,7 +183,7 @@ void () GibPlayer = // overkill: the body bursts into gibs and self becomes the 
     self.frame = 0;
     self.anim_end = 0;
 
-    if (damage_attacker.classname == "teledeath")
+    if (damage_attacker.classname == "teledeath" || damage_attacker.classname == "teledeath2")
     {
         sound (self, CHAN_VOICE, "player/teledth1.wav", 1, ATTN_NONE);
         return;

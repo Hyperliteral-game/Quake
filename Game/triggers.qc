@@ -320,8 +320,14 @@ void() tdeath_touch =
 // frag anyone who teleports in on top of an invincible player
 	if (other.classname == "player")
 	{
+		// The pentagram turns a telefrag back on whoever arrived, the holder is not hurt
 		if (other.invincible_finished > time)
-			self.classname = "teledeath2";	// telefragging a pentagram holder kills the arriving one
+		{
+			self.classname = "teledeath2";
+			self.enemy = other;	// the holder, named in the obituary
+			T_Damage (self.owner, self, self, 50000);
+			return;
+		}
 		if (self.owner.classname != "player")
 		{	// other monsters explode themselves
 			T_Damage (self.owner, self, self, 50000);

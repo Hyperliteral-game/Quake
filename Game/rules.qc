@@ -283,6 +283,17 @@ void(entity targ, entity attacker) ClientObituary =
 		return;
 	}
 
+	// Telefrag turned back by a pentagram: the one who arrived dies and pays for it
+	if (attacker.classname == "teledeath2")
+	{
+		targ.frags = targ.frags - 1;
+		bprint (targ.netname);
+		bprint (" bounced off ");
+		bprint (attacker.enemy.netname);
+		bprint ("'s pentagram\n");
+		return;
+	}
+
 	if (attacker.classname == "player")
 	{
 		if (targ == attacker)
