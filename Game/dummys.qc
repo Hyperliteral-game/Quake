@@ -6,18 +6,8 @@ void() trap_shooter             = {remove(self);};
 void() func_bossgate            = {remove(self);};
 void() func_door                = {remove(self);};
 void() func_door_secret         = {remove(self);};
-void() info_intermission        = {remove(self);};
 void() info_null                = {remove(self);};
 void() path_corner              = {remove(self);};
-
-// Triggers
-void() trigger_changelevel      = {remove(self);};
-
-// Player Starts
-void() info_player_start        = {};
-void() info_player_start2       = {};
-void() info_player_deathmatch   = {};
-void() info_player_coop         = {};
 
 // Weapons
 void() weapon_supershotgun      = {remove(self);};

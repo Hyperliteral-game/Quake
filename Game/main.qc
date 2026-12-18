@@ -3,11 +3,21 @@ void() InitTrigger; // init function for triggers/trigger-like entities
 void() SetMovedir;
 void() precaches;
 void() LightStyles_setup; 
+void() CheckRules; // rules.qc
 void() main = {};
-void() worldspawn = {precaches(); LightStyles_setup();};
-void() SetNewParms = {};
-void() SetChangeParms = {};
-void() StartFrame = {};
+void() worldspawn =
+{
+ precaches();
+ LightStyles_setup();
+ W_Precache(); // assets the weapons spawn at runtime
+};
+// SetNewParms and SetChangeParms live in rules.qc with the rest of the level-to-level rules
+void() StartFrame =
+{
+ skill = cvar ("skill"); // the cvar can change at any time (trigger_setskill, console)
+ framecount = framecount + 1;
+ CheckRules ();
+};
 void() precaches =
 {
  precache_model ("progs/player.mdl");
