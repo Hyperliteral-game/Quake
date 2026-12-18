@@ -99,15 +99,19 @@ void() respawn =
 
 void() PlayerPreThink =
 {
-	CheckImpulses();
-	Chasecam_Update();
-	SetClientFrame ();
-	PM_PlayerPreThink (); // Gamecode player movement
+	// The stats screen freezes everything else: no impulse may turn the chase
+	// camera back on or change the inventory that SetChangeParms carries over
 	if (intermission_running)
 	{
 		IntermissionThink (); // waits for a button to leave the level
 		return;
 	}
+	// Only the living switch weapons or use cheats, so a corpse keeps what it dropped
+	if (self.deadflag == DEAD_NO)
+		CheckImpulses();
+	Chasecam_Update();
+	SetClientFrame ();
+	PM_PlayerPreThink (); // Gamecode player movement
 	WaterMove ();
 	if (self.deadflag >= DEAD_DEAD)
 	{
