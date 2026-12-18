@@ -56,9 +56,25 @@ vec3 MD5_TransformPosition (mat4x3 joint_mat, vec4 joint_position)
 	return (joint_mat * joint_position).xyz;
 }
 
+// A normal follows the inverse transpose of the matrix that moves the positions. For rotation and
+// uniform scale that is the matrix itself, but a joint whose scale changes on one axis (an
+// animated squash or stretch, or a joint under a parent with non-uniform scale) would tilt the
+// normal toward the scaled axis. The cofactor matrix is the inverse transpose times the
+// determinant: it needs no division, and the determinant's sign is put back so a mirrored joint
+// does not flip the normal. Rotations are their own cofactor, so MD5 normals do not change.
+vec3 MD5_TransformNormalDirection (mat3x3 m, vec3 normal)
+{
+	const mat3x3 cofactor = mat3x3 (cross (m[1], m[2]), cross (m[2], m[0]), cross (m[0], m[1]));
+	return (dot (m[0], cofactor[0]) < 0.0) ? -(cofactor * normal) : cofactor * normal;
+}
+
+// Each influence is normalized before it is weighted, so joints of different scale blend by their
+// weight alone.
 vec3 MD5_TransformNormal (mat4x3 joint_mat, vec3 normal, float weight)
 {
-	return weight * (mat3x3 (joint_mat) * normal).xyz;
+	const vec3	n = MD5_TransformNormalDirection (mat3x3 (joint_mat), normal);
+	const float length_sq = dot (n, n);
+	return (length_sq > 0.0) ? n * (weight * inversesqrt (length_sq)) : vec3 (0.0);
 }
 
 // The poses are absolute (joint space -> model space) and the weights' positions joint-local, but
@@ -71,7 +87,8 @@ void MD5_SkinFrames (
 {
 	vec3 joint_normals[MD5_INFLUENCE_COUNT];
 	for (int k = 0; k < MD5_INFLUENCE_COUNT; ++k)
-		joint_normals[k] = skin_normals ? mat3x3 (MD5_LoadJointMatrix (bind_offset + joint_indices[k / 4][k % 4])) * normal : vec3 (0.0);
+		joint_normals[k] =
+			skin_normals ? MD5_TransformNormalDirection (mat3x3 (MD5_LoadJointMatrix (bind_offset + joint_indices[k / 4][k % 4])), normal) : vec3 (0.0);
 
 	skinned_positions[0] = vec3 (0.0);
 	skinned_positions[1] = vec3 (0.0);
