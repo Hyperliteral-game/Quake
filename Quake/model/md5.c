@@ -810,6 +810,32 @@ static void Skel_FreeSurfaces (aliashdr_t *outhdr, size_t nummeshes, size_t hdrs
 
 /*
 ================
+Skel_UploadSurface
+
+The joints are the same for every surface of a model, and their buffer holds every frame of every
+joint: the first surface uploads it and the others use the same buffer and descriptor set, so a
+model split into many meshes does not keep one copy per mesh. Shared surfaces have no joints
+allocation, which tells GLMesh_DeleteMeshBuffers they do not own the buffer.
+================
+*/
+static void Skel_UploadSurface (
+	qmodel_t *mod, aliashdr_t *outhdr, aliashdr_t *surf, unsigned short *indexes, byte *vertexes, jointpose_t *joints, unsigned short *skeleton_indexes,
+	int num_skeleton_indexes)
+{
+	if (surf == outhdr)
+	{
+		GLMesh_UploadBuffers (mod, surf, indexes, vertexes, NULL, joints, skeleton_indexes, num_skeleton_indexes);
+		return;
+	}
+	GLMesh_UploadBuffers (mod, surf, indexes, vertexes, NULL, NULL, NULL, 0);
+	surf->joints_buffer = outhdr->joints_buffer;
+	surf->joints_buffer_address = outhdr->joints_buffer_address;
+	surf->joints_set = outhdr->joints_set;
+	surf->joints_allocation = NULL;
+}
+
+/*
+================
 Skel_ReportAnimation
 ================
 */
@@ -1407,8 +1433,7 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 		TEMP_FREE (vinfo);
 
 		// Upload to GPU that surface/mesh m:
-		GLMesh_UploadBuffers (
-			mod, surf, poutindexes, (byte *)poutvertexes, NULL, skinning_joints, m == 0 ? skeleton_indexes : NULL, m == 0 ? num_skeleton_indexes : 0);
+		Skel_UploadSurface (mod, outhdr, surf, poutindexes, (byte *)poutvertexes, skinning_joints, skeleton_indexes, num_skeleton_indexes);
 
 		TEMP_FREE (poutvertexes);
 		TEMP_FREE (poutindexes);
@@ -2110,7 +2135,7 @@ qboolean Mod_LoadIQMModel (qmodel_t *mod, const byte *buffer, size_t size)
 		if (surf->numskins == 0)
 			Con_Warning ("IQM: %s, no skins found for mesh '%s' (material '%s')\n", fname, IQM_String (&header, buffer, mesh.name), material);
 
-		GLMesh_UploadBuffers (mod, surf, indexes, vertexes, NULL, skinning_joints, m == 0 ? skeleton_indexes : NULL, m == 0 ? num_skeleton_indexes : 0);
+		Skel_UploadSurface (mod, outhdr, surf, indexes, vertexes, skinning_joints, skeleton_indexes, num_skeleton_indexes);
 		SAFE_FREE (vertexes);
 		SAFE_FREE (indexes);
 	}

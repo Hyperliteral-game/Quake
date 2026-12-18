@@ -309,7 +309,8 @@ void GLMesh_DeleteMeshBuffers (aliashdr_t *mainhdr)
 			AddBufferGarbage (hdr->index_buffer, VK_NULL_HANDLE, hdr->index_allocation, VK_NULL_HANDLE, NULL);
 			if (hdr->skeleton_index_buffer != VK_NULL_HANDLE)
 				AddBufferGarbage (hdr->skeleton_index_buffer, VK_NULL_HANDLE, hdr->skeleton_index_allocation, VK_NULL_HANDLE, NULL);
-			if (hdr->joints_buffer != VK_NULL_HANDLE)
+			// skeletal surfaces after the first share its joints buffer: only the owner has an allocation
+			if (hdr->joints_allocation != NULL)
 				AddBufferGarbage (hdr->joints_buffer, VK_NULL_HANDLE, hdr->joints_allocation, hdr->joints_set, &vulkan_globals.joints_buffer_set_layout);
 		}
 		else
@@ -329,7 +330,7 @@ void GLMesh_DeleteMeshBuffers (aliashdr_t *mainhdr)
 				GL_HeapFree (mesh_buffer_heap, hdr->skeleton_index_allocation, &num_vulkan_mesh_allocations);
 			}
 
-			if (hdr->joints_buffer != VK_NULL_HANDLE)
+			if (hdr->joints_allocation != NULL)
 			{
 				vkDestroyBuffer (vulkan_globals.device, hdr->joints_buffer, NULL);
 				GL_HeapFree (mesh_buffer_heap, hdr->joints_allocation, &num_vulkan_mesh_allocations);
