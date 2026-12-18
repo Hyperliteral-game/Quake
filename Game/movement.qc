@@ -24,6 +24,7 @@ float	PM_STOP_EPSILON		= 0.1;	// clipped speeds below this snap to zero to avoid
 .vector	pm_pusher_origin;	// where that mover was, so the player can follow its motion
 .float	pm_swim_time;		// next time a swimming stroke may play a sound
 .float	pm_air_top;		// highest point of the current jump or fall, for pm_debug reports
+.float	pm_stall_time;		// on movers: last time a player stalled it, so two blockers undo one move only
 
 // Clip planes of the current slide move. Kept in globals because the
 // codebase does not use arrays.
@@ -446,6 +447,32 @@ void() PM_CheckStuck =
 	being pushed is done here. Players run before movers in a server frame,
 	so the mover's motion since the last player frame is its origin change.
 */
+/*
+	A blocked mover must not pass through the player. The engine pushers ignore
+	MOVETYPE_NONE players, so the mover already made its last step into him:
+	take that step back and give the time back to its local clock, which delays
+	its next think by the same amount. The mover then stalls for as long as the
+	player stays in the way and keeps calling its blocked function.
+	Things standing on the mover were carried by the engine and go back too.
+*/
+void(entity mover, vector step) PM_StallMover =
+{
+	local entity rider;
+	local vector centre;
+
+	centre = (mover.absmin + mover.absmax) * 0.5;
+	rider = findradius (centre, vlen (mover.size) * 0.5 + 64);
+	while (rider)
+	{
+		if (rider.groundentity == mover && (rider.flags & FL_ONGROUND) && !(rider.flags & FL_CLIENT) && rider.movetype != MOVETYPE_PUSH)
+			setorigin (rider, rider.origin - step);
+		rider = rider.chain;
+	}
+
+	setorigin (mover, mover.origin - step);
+	mover.ltime = mover.ltime - frametime;
+};
+
 void() PM_RideMovers =
 {
 	local entity mover, oself, oother;
@@ -479,21 +506,27 @@ void() PM_RideMovers =
 		return;
 
 	push = mover.velocity * frametime;
-	if (push != '0 0 0')
+	if (push == '0 0 0')
+		return;		// a mover at rest pushes nobody and is never blocked
+
+	oldsolid = mover.solid;
+	mover.solid = SOLID_NOT;
+	tracebox (self.origin, self.mins, self.maxs, self.origin + push, FALSE, self);
+	mover.solid = oldsolid;
+	if (!trace_allsolid && !PM_PositionBlocked (trace_endpos))
 	{
-		oldsolid = mover.solid;
-		mover.solid = SOLID_NOT;
-		tracebox (self.origin, self.mins, self.maxs, self.origin + push, FALSE, self);
-		mover.solid = oldsolid;
-		if (!trace_allsolid && !PM_PositionBlocked (trace_endpos))
-		{
-			self.origin = trace_endpos;
-			return;
-		}
+		self.origin = trace_endpos;
+		return;
 	}
 
 	// No room to get out of the way: the player blocks the mover.
-	// Doors and plats hurt the player and reverse from their blocked function.
+	if (mover.pm_stall_time == time)
+		return;		// another player already stalled it this frame
+	mover.pm_stall_time = time;
+	PM_StallMover (mover, push);
+
+	// Doors and plats hurt the player and reverse from their blocked function,
+	// trains and secret doors hurt him and try again next frame.
 	if (mover.blocked)
 	{
 		oself = self;
