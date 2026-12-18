@@ -407,7 +407,7 @@ entity activator;
 string string_null;    // null string, nothing should be held here
 
 .string         wad, map;
-.float worldtype, delay, wait, lip, light_lev, speed, style, skill;
+.float worldtype, delay, wait, lip, light_lev, speed, style; // skill is a global, see below
 .string killtarget;
 .vector pos1, pos2, mangle;
 
@@ -415,4 +415,162 @@ void(vector o, vector d, float color, float count) particle = #48;// start a par
 void(string s) bprint				= #23;
 void(entity client, string s) sprint		= #24;
 void() SUB_Remove = {remove(self);};
+
+//
+// Shared gameplay definitions
+// Every gameplay file (rules, movement, world, weapons, monsters) builds on these names,
+// so they live here once instead of being redeclared per file.
+//
+
+// items bits: the engine status bar reads these exact values from .items
+float	IT_SUPER_SHOTGUN		= 2;
+float	IT_NAILGUN			= 4;
+float	IT_SUPER_NAILGUN		= 8;
+float	IT_GRENADE_LAUNCHER		= 16;
+float	IT_ROCKET_LAUNCHER		= 32;
+float	IT_LIGHTNING			= 64;
+float	IT_EXTRA_WEAPON			= 128;
+float	IT_SHELLS			= 256;
+float	IT_NAILS			= 512;
+float	IT_ROCKETS			= 1024;
+float	IT_CELLS			= 2048;
+float	IT_SUPERHEALTH			= 65536;
+float	IT_KEY1				= 131072;	// silver key
+float	IT_KEY2				= 262144;	// gold key
+float	IT_INVISIBILITY			= 524288;
+float	IT_INVULNERABILITY		= 1048576;
+float	IT_SUIT				= 2097152;
+float	IT_QUAD				= 4194304;
+
+// serverflags bits, kept across level changes by the engine
+float	SFL_EPISODE_1			= 1;
+float	SFL_EPISODE_2			= 2;
+float	SFL_EPISODE_3			= 4;
+float	SFL_EPISODE_4			= 8;
+float	SFL_NEW_UNIT			= 16;
+float	SFL_NEW_EPISODE			= 32;
+float	SFL_CROSS_TRIGGERS		= 65280;
+
+// world.worldtype, picks key models and sounds
+float	WORLDTYPE_MEDIEVAL		= 0;
+float	WORLDTYPE_METAL			= 1;
+float	WORLDTYPE_BASE			= 2;
+
+// spawnflags
+float	SPAWNFLAG_AMBUSH		= 1;	// monsters wait until they see the player
+float	DOOR_GOLD_KEY			= 8;	// needs IT_KEY2
+float	DOOR_SILVER_KEY			= 16;	// needs IT_KEY1
+
+// shared globals
+float	skill;				// copy of the skill cvar, refreshed every frame in StartFrame
+float	framecount;
+entity	newmis;				// last projectile spawned, so callers can adjust it
+float	intermission_running;
+float	intermission_exittime;
+string	nextmap;
+float	gameover;		// a deathmatch limit ended the game, quitting players are not announced
+entity	sight_entity;			// a monster that just saw a player wakes up the others
+float	sight_entity_time;
+entity	bullets_hit_ent;			// Bullets_Fire damage accumulation target
+float	bullets_hit_damage;
+
+// powerups: end times, then expiry warning bookkeeping
+.float	super_damage_finished, invincible_finished, invisible_finished, radsuit_finished;
+.float	super_time, invincible_time, invisible_time, rad_time;
+.float	super_sound, invincible_sound, invisible_sound;
+
+// monsters
+.entity	oldenemy;
+.entity	movetarget;
+.float	show_hostile;
+.float	search_time;
+.float	attack_state;
+.float	lefty;
+.float	axhitme;
+.float	walkframe;
+
+// items
+.float	healamount, healtype;
+.float	aflag;
+
+// misc
+.float	fly_sound;
+.float	gravity;			// read by the engine when set, 0 means normal gravity
+.vector	movement;			// player move input: x forward, y side, z up
+.entity	trigger_field;
+.string	noise4;
+.float	distance;
+
+//
+// Shared functions, defined by the file that owns them.
+// Declared here so any file may call them regardless of compile order.
+//
+
+// damage.qc
+void(entity targ, entity inflictor, entity attacker, float damage) T_Damage;
+void(entity targ, entity attacker) Killed;
+void(entity inflictor, entity attacker, float damage, entity ignore) Damage_Radius;
+float(entity targ, entity inflictor) Damage_CanReach;
+void(string gibname, float dm) Gib_Throw;
+void(string gibname, float dm) Gib_Head;
+vector(float dm) Gib_Velocity;
+void(entity targ, entity attacker) ClientObituary;
+void() DecodeLevelParms;
+entity() SelectSpawnPoint;
+void() NextLevel;
+void() execute_changelevel;
+void() IntermissionThink;
+
+// movement.qc
+void() PM_PlayerSpawn;
+void() PM_PlayerPreThink;
+
+// subs.qc / triggers.qc
+void(vector tdest, float tspeed, void() func) SUB_CalcMove;
+void(entity ent, vector tdest, float tspeed, void() func) SUB_CalcMoveEnt;
+void(vector destangle, float tspeed, void() func) SUB_CalcAngleMove;
+void(float normal) SUB_AttackFinished;
+void(void() thinkst) SUB_CheckRefire;
+void(vector org, entity death_owner) spawn_tdeath;
+void(vector org) spawn_tfog;
+
+// weapons.qc / items.qc / powerups.qc
+void(vector org, vector dir) launch_spike;
+void() spike_touch;
+void() superspike_touch;
+void(float shotcount, vector dir, vector spread) Bullets_Fire;
+void(vector p1, vector p2, entity from, float damage) LightningDamage;
+void(vector org, vector vel, float damage) Blood_Spray;
+void(float damage) Impact_SpawnBlood;
+void() BecomeExplosion;
+void() T_MissileTouch;
+void() DropBackpack;
+void() CheckPowerups;
+float() W_BestWeapon;
+void() W_Precache;
+void() W_Attack;
+void(float weap) W_ChangeWeapon;
+void() W_SetCurrentAmmo;
+void() CheckImpulses;
+
+// ai.qc / fight.qc / monster_enforcer.qc
+void() walkmonster_start;
+void() flymonster_start;
+void() swimmonster_start;
+void() FoundTarget;
+float() FindTarget;
+float(entity targ) visible;
+float(entity targ) infront;
+float(entity targ) range;
+void(entity attacker) AI_DamageReact;
+void() t_movetarget;
+void(vector org, vector vec) LaunchLaser;
+void() ai_stand;
+void(float dist) ai_walk;
+void(float dist) ai_run;
+void(float dist) ai_charge;
+void() ai_face;
+void(float dist) ai_pain;
+void(float dist) ai_forward;
+void() ai_melee;
 // End

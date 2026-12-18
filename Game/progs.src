@@ -11,12 +11,32 @@ chasecam.qc                                         // Chasecam/Thirdperson view
 main.qc                                             // Main subroutines
 damage.qc					                        // Damage Releated Stuff
 weapons.qc                                          // Weaponry
+items.qc                                            // Pickups
+powerups.qc                                         // Powerup timers
 impulses.qc                                         // Impulses
 player.qc                                           // Player Animations
+movement.qc                                         // Player Movement
 ai.qc                                               // AI
+fight.qc                                            // Monster attack checks
 monster_army.qc                                     // npc
+monster_dog.qc                                      // Rottweiler
+monster_knight.qc                                   // Knight
+monster_hknight.qc                                  // Hell knight
+monster_ogre.qc                                     // Ogre
+monster_wizard.qc                                   // Scrag
+monster_zombie.qc                                   // Zombie
+monster_demon.qc                                    // Fiend
+monster_shambler.qc                                 // Shambler
+monster_enforcer.qc                                 // Enforcer
+monster_fish.qc                                     // Rotfish
+monster_shalrath.qc                                 // Vore
+monster_tarbaby.qc                                  // Spawn
+finale.qc                                           // Episode bosses and endings
 client.qc                                           // Client subroutines
+rules.qc                                            // Spawn points, level parms, obituaries, intermission
 misc.qc                                             // Misc Entities
+doors.qc                                            // Doors and secret doors
 plats.qc                                            // Plats Entities
 triggers.qc                                         // Triggers
+world.qc                                            // Markers, traps and props
 dummys.qc                                           // Null spawn functions 
