@@ -19,14 +19,6 @@ void() info_player_start2       = {};
 void() info_player_deathmatch   = {};
 void() info_player_coop         = {};
 
-// Weapons
-void() weapon_supershotgun      = {remove(self);};
-void() weapon_nailgun           = {remove(self);};
-void() weapon_supernailgun      = {remove(self);};
-void() weapon_grenadelauncher   = {remove(self);};
-void() weapon_rocketlauncher    = {remove(self);};
-void() weapon_lightning         = {remove(self);};
-
 // Monsters
 void() monster_enforcer         = {remove(self);};
 void() monster_ogre             = {remove(self);};
@@ -43,16 +35,4 @@ void() monster_fish             = {remove(self);};
 void() monster_shalrath         = {remove(self);};
 void() monster_oldone           = {remove(self);};
 
-void() item_health              = {remove(self);};
-void() item_megahealth_rot      = {remove(self);};
-void() item_shells              = {remove(self);};
-void() item_spikes              = {remove(self);};
-void() item_rockets             = {remove(self);};
-void() item_cells               = {remove(self);};
-void() item_key1                = {remove(self);};
-void() item_key2                = {remove(self);};
-void() item_artifact_invulnerability = {remove(self);};
-void() item_artifact_envirosuit = {remove(self);};
-void() item_artifact_invisibility = {remove(self);};
-void() item_artifact_super_damage = {remove(self);};
 

@@ -12,6 +12,8 @@ chasecam.qc                                         // Chasecam/Thirdperson view
 main.qc                                             // Main subroutines
 damage.qc					                        // Damage Releated Stuff
 weapons.qc                                          // Weaponry
+items.qc                                            // Pickups
+powerups.qc                                         // Powerup timers
 impulses.qc                                         // Impulses
 player.qc                                           // Player Animations
 ai.qc                                               // AI

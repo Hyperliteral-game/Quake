@@ -203,6 +203,8 @@ void () PlayerDie =
     self.super_damage_finished = 0;
     self.radsuit_finished = 0;
     self.effects = 0;
+    if (modelindex_player)
+        self.modelindex = modelindex_player; // back from the invisible eyes model
 
     if (deathmatch || coop)
         DropBackpack ();
