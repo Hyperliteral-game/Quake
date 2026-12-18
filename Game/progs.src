@@ -3,6 +3,7 @@
 progs.dat                                           // Output File
 
 defs.qc                                             // Definitions
+contract_monsters.qc                                // Shared functions of other files (temporary)
 subs.qc                                             // SUB Functions
 internal.qc                                         // Internal Entity Management
 ambient.qc                                          // Ambients
@@ -14,6 +15,7 @@ weapons.qc                                          // Weaponry
 impulses.qc                                         // Impulses
 player.qc                                           // Player Animations
 ai.qc                                               // AI
+fight.qc                                            // Monster attack checks
 monster_army.qc                                     // npc
 client.qc                                           // Client subroutines
 misc.qc                                             // Misc Entities
