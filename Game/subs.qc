@@ -1,4 +1,5 @@
 void() SUB_CalcMoveDone;
+void() SUB_CalcAngleMoveDone;
 
 void() DelayThink =
 {
@@ -33,14 +34,38 @@ void() SUB_UseTargets =
 	}
 	if (self.killtarget)
 	{
-		t = world;
-		do
+		// Stop at the last match without leaving the function, the targets below still have to fire.
+		t = find (world, targetname, self.killtarget);
+		while (t)
 		{
-			t = find (t, targetname, self.killtarget);
-			if (!t)
-				return;
 			remove (t);
-		} while ( 1 );
+			t = find (t, targetname, self.killtarget);
+		}
+	}
+
+	// Fire every entity whose targetname matches. Each use() runs with self = the target and
+	// other = activator, and the globals are restored after each call because a use() may
+	// itself fire other targets and change them.
+	if (self.target)
+	{
+		act = activator;
+		t = find (world, targetname, self.target);
+		while (t)
+		{
+			stemp = self;
+			otemp = other;
+			self = t;
+			other = act;
+			if (self.use != SUB_Null)
+			{
+				if (self.use)
+					self.use ();
+			}
+			self = stemp;
+			other = otemp;
+			activator = act;
+			t = find (t, targetname, self.target);
+		}
 	}
 };
 
@@ -75,6 +100,17 @@ void(vector tdest, float tspeed, void() func) SUB_CalcMove =
 	self.velocity = vdestdelta * (1/traveltime);    // qcc won't take vec/float
 };
 
+// Same move for another entity, so a controller can drive a mover without becoming it.
+void(entity ent, vector tdest, float tspeed, void() func) SUB_CalcMoveEnt =
+{
+	local entity stemp;
+
+	stemp = self;
+	self = ent;
+	SUB_CalcMove (tdest, tspeed, func);
+	self = stemp;
+};
+
 void() SUB_CalcMoveDone =
 {
 	setorigin(self, self.finaldest);
@@ -82,4 +118,59 @@ void() SUB_CalcMoveDone =
 	self.nextthink = -1;
 	if (self.think1)
 		self.think1();
+};
+
+// Rotate a pusher to destangle at tspeed degrees per second, then call func.
+// Uses ltime like SUB_CalcMove because MOVETYPE_PUSH thinks run on the entity's local clock.
+void(vector destangle, float tspeed, void() func) SUB_CalcAngleMove =
+{
+	local vector destdelta;
+	local float len, traveltime;
+
+	if (!tspeed)
+		objerror("No speed is defined!");
+
+	destdelta = destangle - self.angles;
+	len = vlen (destdelta);
+	traveltime = len / tspeed;
+	if (traveltime < 0.1)
+		traveltime = 0.1;
+
+	self.nextthink = self.ltime + traveltime;
+	self.avelocity = destdelta * (1 / traveltime);
+
+	self.think1 = func;
+	self.finalangle = destangle;
+	self.think = SUB_CalcAngleMoveDone;
+};
+
+void() SUB_CalcAngleMoveDone =
+{
+	self.angles = self.finalangle;
+	self.avelocity = '0 0 0';
+	self.nextthink = -1;
+	if (self.think1)
+		self.think1();
+};
+
+// Monster attack delay. On nightmare (skill 3) there is no delay, SUB_CheckRefire
+// gives the monster one extra shot instead.
+void(float normal) SUB_AttackFinished =
+{
+	self.cnt = 0;	// refire count for nightmare
+	if (skill != 3)
+		self.attack_finished = time + normal;
+};
+
+// Nightmare only: repeat the attack animation once if the enemy is still visible.
+void(void() thinkst) SUB_CheckRefire =
+{
+	if (skill != 3)
+		return;
+	if (self.cnt == 1)
+		return;
+	if (!visible (self.enemy))
+		return;
+	self.cnt = 1;
+	self.think = thinkst;
 };
