@@ -1894,17 +1894,33 @@ qboolean Mod_LoadIQMModel (qmodel_t *mod, const byte *buffer, size_t size)
 	const uint32_t numinfluences = blended ? q_min (blendindexes.size, blendweights.size) : 0;
 
 	// 2. joints: absolute bind pose and its inverse
-	numjoints = header.num_joints ? header.num_joints : 1;
+	// Vertices without any weight (a mesh exported without blend data, or all its weights zero)
+	// stay in the bind pose, as an unskinned mesh does: they get a joint of their own after the
+	// file's joints that never moves, rather than following joint 0, often an animated root or hips.
+	// A file without joints is all static and has only that joint.
+	qboolean static_joint_needed = (header.num_joints == 0);
+	for (uint32_t v = 0; v < header.num_vertexes && !static_joint_needed; v++)
+	{
+		qboolean weighted = false;
+		for (uint32_t k = 0; k < numinfluences && !weighted; k++)
+			weighted = IQM_ReadAttrib (&blendweights, v, k, true) > 0;
+		static_joint_needed = !weighted;
+	}
+	// the joint indices are bytes: with every index in use the unweighted vertices keep joint 0
+	const qboolean has_static_joint = static_joint_needed && header.num_joints < IQM_MAX_JOINTS;
+	const size_t   static_joint = has_static_joint ? header.num_joints : 0;
+	if (static_joint_needed && !has_static_joint)
+		Con_DWarning ("%s: unweighted vertices follow joint 0, there is no room for a static joint\n", fname);
+	numjoints = header.num_joints + (has_static_joint ? 1 : 0);
 	joints = (jointinfo_t *)Mem_Alloc (sizeof (*joints) * numjoints);
 	base_poses = (jointpose_t *)Mem_Alloc (sizeof (*base_poses) * numjoints);
-	if (header.num_joints == 0)
+	if (has_static_joint)
 	{
-		// a static mesh: everything follows one root joint at the origin
 		static const float translate[3] = {0, 0, 0}, rotate[4] = {0, 0, 0, 1}, scale[3] = {1, 1, 1};
-		joints[0].parent = joints[0].poseparent = -1;
-		q_strlcpy (joints[0].name, "root", sizeof (joints[0].name));
-		IQM_MakeJointMatrix (translate, rotate, scale, base_poses[0].mat);
-		memcpy (joints[0].inverse.mat, base_poses[0].mat, sizeof (jointpose_t));
+		joints[static_joint].parent = joints[static_joint].poseparent = -1;
+		q_strlcpy (joints[static_joint].name, "static", sizeof (joints[static_joint].name));
+		IQM_MakeJointMatrix (translate, rotate, scale, base_poses[static_joint].mat);
+		memcpy (joints[static_joint].inverse.mat, base_poses[static_joint].mat, sizeof (jointpose_t));
 	}
 	for (uint32_t j = 0; j < header.num_joints; j++)
 	{
@@ -1973,6 +1989,8 @@ qboolean Mod_LoadIQMModel (qmodel_t *mod, const byte *buffer, size_t size)
 				else
 					R_ConcatTransforms ((void *)out_pose[pose->parent].mat, (void *)local, (void *)out_pose[j].mat);
 			}
+			if (has_static_joint)
+				memcpy (out_pose[static_joint].mat, base_poses[static_joint].mat, sizeof (jointpose_t));
 		}
 		SAFE_FREE (poses);
 
@@ -2077,7 +2095,7 @@ qboolean Mod_LoadIQMModel (qmodel_t *mod, const byte *buffer, size_t size)
 				if (!(weight > 0))
 					continue;
 				const double joint_index = IQM_ReadAttrib (&blendindexes, source, k, false);
-				if (!(joint_index >= 0 && joint_index < (double)numjoints))
+				if (!(joint_index >= 0 && joint_index < (double)header.num_joints))
 					MD5ERROR ("%s: vertex %u uses a joint out of range\n", fname, (unsigned int)source);
 
 				// keep the strongest influences when there are more than the layout stores
@@ -2098,9 +2116,9 @@ qboolean Mod_LoadIQMModel (qmodel_t *mod, const byte *buffer, size_t size)
 			}
 			if (count == 0)
 			{
-				// unweighted vertices follow the first joint
+				// unweighted vertices stay in the bind pose (see the static joint above)
 				weights[0] = 1;
-				joint_indices[0] = 0;
+				joint_indices[0] = static_joint;
 				count = 1;
 			}
 			for (int k = 0; k < count; k++)
