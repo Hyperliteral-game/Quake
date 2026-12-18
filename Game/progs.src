@@ -3,6 +3,7 @@
 progs.dat                                           // Output File
 
 defs.qc                                             // Definitions
+contract_rules.qc                                   // Temporary bodies of other gameplay files (removed when they are merged)
 subs.qc                                             // SUB Functions
 internal.qc                                         // Internal Entity Management
 ambient.qc                                          // Ambients
@@ -15,7 +16,9 @@ impulses.qc                                         // Impulses
 player.qc                                           // Player Animations
 ai.qc                                               // AI
 monster_army.qc                                     // npc
+finale.qc                                           // Episode bosses and endings
 client.qc                                           // Client subroutines
+rules.qc                                            // Spawn points, level parms, obituaries, intermission
 misc.qc                                             // Misc Entities
 plats.qc                                            // Plats Entities
 triggers.qc                                         // Triggers

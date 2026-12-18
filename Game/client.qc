@@ -7,6 +7,9 @@ void() PlayerPostThink;
 void() PlayerDeathThink;
 void() respawn;
 void() PutClientInServer;
+void() WaterMove;
+entity() FindIntermission; // rules.qc
+void(entity client, entity spot) Intermission_PlaceClient; // rules.qc
 
 void() Crouch_Update =
 {
@@ -45,9 +48,14 @@ void() Crouch_Update =
 
 void() ClientKill =
 {
+ // Nothing to kill while watching the intermission or while already dead
+ if (intermission_running)
+  return;
+ if (self.deadflag != DEAD_NO)
+  return;
  bprint (self.netname);
  bprint (" suicides\n");
- self.frags = self.frags - 2;
+ self.frags = self.frags - 2; // the same penalty as dying to the world twice, so suicide never pays
  respawn();
 };
 
@@ -71,10 +79,18 @@ void() PlayerDeathThink =
 
 void() respawn =
 {
- if (coop || deathmatch)
+ if (coop)
  {
+ // Coop players come back with what they carried when the level started
+ setspawnparms (self);
  PutClientInServer();
- } 
+ }
+ else if (deathmatch)
+ {
+ // Deathmatch respawns always start over with the default inventory
+ SetNewParms ();
+ PutClientInServer();
+ }
  else
  {
  localcmd ("restart\n");
@@ -86,6 +102,12 @@ void() PlayerPreThink =
 	CheckImpulses();
 	Chasecam_Update();
 	SetClientFrame ();
+	PM_PlayerPreThink (); // Gamecode player movement
+	if (intermission_running)
+	{
+		IntermissionThink (); // waits for a button to leave the level
+		return;
+	}
 	WaterMove ();
 	if (self.deadflag >= DEAD_DEAD)
 	{
@@ -107,22 +129,35 @@ void() PlayerPreThink =
 		self.effects = self.effects - (self.effects & EF_MUZZLEFLASH);
 	}
 
-	if (self.button2)
-	{
-		PlayerJump ();
-	}
 };
 
 void() PutClientInServer =
 {
 local entity spawn_spot; // This holds where we want to spawn
-spawn_spot = find (world, classname, "info_player_start"); // Find it 
+spawn_spot = SelectSpawnPoint (); // start, coop or deathmatch spot depending on the game mode
 self.classname = "player"; // I'm a player 
 self.health = self.max_health = 100; // My health and my max is 100
 self.takedamage = DAMAGE_AIM; // I can be fired at 
 self.solid = SOLID_SLIDEBOX; // Things sort of 'slide' past me 
-self.movetype = MOVETYPE_WALK; // Yes I want to walk 
+self.movetype = MOVETYPE_NONE; // Movement runs in the gamecode (movement.qc)
 self.flags = FL_CLIENT; // Yes, I'm a client 
+self.deadflag = DEAD_NO; // alive again after a respawn
+self.deathtype = string_null;
+self.air_finished = time + 12; // full breath
+self.dmg = 2; // drowning damage starts low
+self.pain_finished = 0;
+self.attack_finished = time;
+self.jump_flag = 0;
+self.effects = 0;
+self.super_damage_finished = 0; // powerups never survive a respawn
+self.invincible_finished = 0;
+self.invisible_finished = 0;
+self.radsuit_finished = 0;
+self.super_time = 0;
+self.invincible_time = 0;
+self.invisible_time = 0;
+self.rad_time = 0;
+self.watermove_inside = 0;
 
 self.th_die = PlayerDie;
 self.th_pain = PlayerPain;
@@ -134,16 +169,29 @@ self.fixangle = TRUE; // Turn this way immediately
 setmodel (self, "progs/player.mdl"); // Set player model
 setsize (self, VEC_HULL_MIN, VEC_HULL_MAX); // Set my size 
 
-self.items = self.items | IT_AXE | IT_SHOTGUN;
-self.weapon = IT_SHOTGUN;
-self.ammo_shells = 25;
-self.currentammo = self.ammo_shells;
+DecodeLevelParms (); // inventory, health and armor carried from the previous level (parm1..parm9)
+W_SetCurrentAmmo (); // view model and ammo counter for the decoded weapon
 
 self.crouching = FALSE;
 self.crouch_held = FALSE;
 self.crouch_debounce = 0;
 self.view_ofs = '0 0 22'; // Center my view
 self.velocity = '0 0 0'; // Stop any old movement
+PM_PlayerSpawn (); // Reset gamecode movement state
+
+// A client joining while the level-end screen is up goes straight to it
+if (intermission_running)
+{
+ Intermission_PlaceClient (self, FindIntermission ());
+ msg_entity = self;
+ WriteByte (MSG_ONE, SVC_INTERMISSION);
+ return;
+}
+
+// Teleport effect, and anyone standing on the spot is telefragged
+makevectors (self.angles);
+spawn_tfog (self.origin + v_forward * 20);
+spawn_tdeath (self.origin, self);
 };
 
 void() ClientConnect =
@@ -154,6 +202,9 @@ void() ClientConnect =
 
 void() ClientDisconnect =
 {
+                // Level changes disconnect nobody, but a quitting server would spam this
+                if (intermission_running)
+                        return;
                 bprint (self.netname);
 		bprint (" left the game with ");
 		bprint (ftos(self.frags));
@@ -163,15 +214,19 @@ void() ClientDisconnect =
 
 void() PlayerPostThink =
 {        
+        // Nobody lands or takes fall damage while the level-end screen is up
+        if (intermission_running)
+                return;
         if ((self.jump_flag < -300) && (self.flags & FL_ONGROUND) && (self.health > 0))
         {
                 if (self.watertype == CONTENT_WATER)
                         sound (self, CHAN_BODY, "player/h2ojump.wav", 1, ATTN_NORM);
                 else if (self.jump_flag < -650)
                 {
+                        self.deathtype = "falling"; // must be set before the damage so the obituary can read it
                         T_Damage (self, world, world, 5);
+                        self.deathtype = string_null;
                         sound (self, CHAN_VOICE, "player/land2.wav", 1, ATTN_NORM);
-                        self.deathtype = "falling";
                 }
                 else
                         sound (self, CHAN_VOICE, "player/land.wav", 1, ATTN_NORM);
@@ -179,4 +234,5 @@ void() PlayerPostThink =
         }
         if (!(self.flags & FL_ONGROUND))
                 self.jump_flag = self.velocity_z;
+	CheckPowerups ();
 };
