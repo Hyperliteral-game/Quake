@@ -365,3 +365,30 @@ void() PlayerJump =
 	sound (self, CHAN_BODY, self.noise, 1, ATTN_NONE);
         self.velocity_z = self.velocity_z + 270;
 };
+
+// The engine keeps the edict of a client that left. Turn it into a lifeless
+// body, so it blocks nothing, takes no damage, is no target for monsters and
+// is no longer counted as a player by spawn spots and the frag limit.
+void() Player_LeaveBody =
+{
+	if (self.camera)
+	{
+		remove (self.camera);
+		self.camera = world;
+	}
+	self.classname = "player_body";
+	self.takedamage = DAMAGE_NO;
+	self.solid = SOLID_NOT;
+	self.movetype = MOVETYPE_TOSS;
+	self.deadflag = DEAD_DEAD;
+	self.health = 0;
+	self.frags = 0;
+	self.items = 0;
+	self.effects = 0;
+	self.weaponmodel = string_null;
+	self.touch = SUB_Null;
+	self.think = SUB_Null;
+	self.nextthink = -1;
+	self.frame = $deatha11;
+	setorigin (self, self.origin);
+};

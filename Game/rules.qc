@@ -571,6 +571,7 @@ void() NextLevel =
 
 	if (nextmap != "")
 		return; // already on the way out
+	gameover = TRUE;
 
 	o = find (world, classname, "trigger_changelevel");
 	if (!o || mapname == "start")

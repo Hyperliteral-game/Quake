@@ -205,14 +205,16 @@ void() ClientConnect =
 
 void() ClientDisconnect =
 {
-                // Level changes disconnect nobody, but a quitting server would spam this
-                if (intermission_running)
-                        return;
+                // When a deathmatch limit ended the game the server drops everyone, do not announce each one
+                if (!gameover)
+                {
                 bprint (self.netname);
 		bprint (" left the game with ");
 		bprint (ftos(self.frags));
 		bprint (" frags\n");
 	        sound (self, CHAN_BODY, "player/tornoff2.wav", 1, ATTN_NONE);
+                }
+		Player_LeaveBody ();
 };
 
 void() PlayerPostThink =

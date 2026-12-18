@@ -468,6 +468,7 @@ entity	newmis;				// last projectile spawned, so callers can adjust it
 float	intermission_running;
 float	intermission_exittime;
 string	nextmap;
+float	gameover;		// a deathmatch limit ended the game, quitting players are not announced
 entity	sight_entity;			// a monster that just saw a player wakes up the others
 float	sight_entity_time;
 entity	multi_ent;			// FireBullets damage accumulation target
