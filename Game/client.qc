@@ -86,6 +86,7 @@ void() PlayerPreThink =
 	CheckImpulses();
 	Chasecam_Update();
 	SetClientFrame ();
+	PM_PlayerPreThink (); // Gamecode player movement
 	WaterMove ();
 	if (self.deadflag >= DEAD_DEAD)
 	{
@@ -106,11 +107,6 @@ void() PlayerPreThink =
 		self.weaponframe = 0;
 		self.effects = self.effects - (self.effects & EF_MUZZLEFLASH);
 	}
-
-	if (self.button2)
-	{
-		PlayerJump ();
-	}
 };
 
 void() PutClientInServer =
@@ -121,7 +117,7 @@ self.classname = "player"; // I'm a player
 self.health = self.max_health = 100; // My health and my max is 100
 self.takedamage = DAMAGE_AIM; // I can be fired at 
 self.solid = SOLID_SLIDEBOX; // Things sort of 'slide' past me 
-self.movetype = MOVETYPE_WALK; // Yes I want to walk 
+self.movetype = MOVETYPE_NONE; // Movement runs in the gamecode (movement.qc)
 self.flags = FL_CLIENT; // Yes, I'm a client 
 
 self.th_die = PlayerDie;
@@ -144,6 +140,7 @@ self.crouch_held = FALSE;
 self.crouch_debounce = 0;
 self.view_ofs = '0 0 22'; // Center my view
 self.velocity = '0 0 0'; // Stop any old movement
+PM_PlayerSpawn (); // Reset gamecode movement state
 };
 
 void() ClientConnect =
