@@ -674,14 +674,23 @@ typedef struct skelframeinfo_s
 ================
 Skel_DescribeFrames
 
-framerate 0 keeps the 0.1 second interval MD5 always had (frameduration() reports it).
+framerate 0 keeps the 0.1 second interval MD5 always had (frameduration() reports it). So does a
+rate whose interval would be infinite or zero (a denormal or infinite rate written by an exporter),
+as QC scheduling nextthink from it would stall or run every frame.
 ================
 */
 static void Skel_DescribeFrames (skelframeinfo_t *frames, size_t numframes, float framerate, const char *name)
 {
+	float interval = 0.1f;
+	if (framerate > 0 && isfinite (framerate))
+	{
+		const float rate_interval = 1.0f / framerate;
+		if (isfinite (rate_interval) && rate_interval > 0)
+			interval = rate_interval;
+	}
 	for (size_t i = 0; i < numframes; i++)
 	{
-		frames[i].interval = (framerate > 0) ? 1.0f / framerate : 0.1f;
+		frames[i].interval = interval;
 		q_strlcpy (frames[i].name, name, sizeof (frames[i].name));
 	}
 }
