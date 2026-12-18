@@ -81,8 +81,8 @@ Besides `.mdl`/`.md3` and the re-release `.md5mesh` replacements, IQM (version 2
 
 * `.frame` is the absolute frame across all animations of the file, in file order. With `developer 1`, loading the model prints where each animation starts, its framerate and loop flag. Frames interpolate like `.mdl` frames.
 * Skins are true color images named after the IQM material or MD5 shader: `<name>_00_00` first (re-release convention, with more skins and framegroups), then `<name>`, then `<name>` in the model's folder, each also searched under `progs/` and `textures/`. `_glow`/`_luma` images add fullbrights.
-* MD5: `<model>.md5anim` is followed by `<model>_anim1.md5anim`, `<model>_anim2.md5anim`... A mesh without animation shows its bind pose.
-* IQM: files without joints are static meshes, files without animations show their bind pose. Up to 256 joints and 8 influences per vertex; invalid files are rejected with a console warning.
+* MD5: `<model>.md5anim` is followed by `<model>_anim1.md5anim`, `<model>_anim2.md5anim`... up to 2048 frames in all; animations past that are left out with a warning. A mesh without animation shows its bind pose.
+* IQM: files without joints are static meshes, files without animations show their bind pose, and vertices without blend weights keep their bind pose. Up to 256 joints, 2048 frames and 8 influences per vertex; invalid files are rejected with a console warning.
 
 ## Vulkan
 vkQuake shows basic usage of the API. For example it demonstrates render passes & sub passes, pipeline barriers & synchronization, compute shaders, push & specialization constants, CPU/GPU parallelism and memory pooling.
