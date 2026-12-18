@@ -207,7 +207,10 @@ float(float movetime) PM_FlyMove =
 				self.groundentity = hit;
 			}
 		}
-		if (!plane_z)
+		// Compared with zero instead of using "!": a wall plane from the hull
+		// trace can come back with a negative zero z, which "!" does not treat as
+		// zero, and then no step-up is tried and stairs block the player.
+		if (plane_z == 0)
 		{
 			blocked = blocked | 2;	// wall or step
 			pm_wall_normal = plane;
