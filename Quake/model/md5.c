@@ -868,6 +868,9 @@ static qboolean MD5Anim_Begin (md5animctx_t *ctx, const char *fname, const char 
 
 		if (ctx->numposes <= 0)
 			MD5ERROR ("%s has no poses\n", fname);
+		// checked before the poses are allocated: a corrupt count must not ask for gigabytes
+		if (ctx->numposes > MAXALIASFRAMES)
+			MD5ERROR ("%s has %u frames (%d supported)\n", fname, (unsigned int)q_min (ctx->numposes, (size_t)UINT_MAX), MAXALIASFRAMES);
 
 		ctx->buffer = buffer;
 	}
@@ -1147,7 +1150,19 @@ static qboolean Mod_LoadMD5MeshModelData (qmodel_t *mod, const void *buffer, siz
 		numanims++;
 	}
 	for (size_t a = 0; a < numanims; a++)
+	{
+		// all the animations share one frame table, with the same limit as any alias model
+		if (numanimframes + anims[a].numposes > MAXALIASFRAMES)
+		{
+			Con_Warning (
+				"%s: more than %d frames in all, it and the animations after it are left out\n", anims[a].fname, MAXALIASFRAMES);
+			for (size_t dropped = a; dropped < numanims; dropped++)
+				SAFE_FREE (anims[dropped].animfile);
+			numanims = a;
+			break;
+		}
 		numanimframes += anims[a].numposes;
+	}
 	// a mesh without animation still gets one frame: its bind pose
 	numframes = numanimframes ? numanimframes : 1;
 	buffer = COM_Parse (buffer);
