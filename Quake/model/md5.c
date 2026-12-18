@@ -791,9 +791,23 @@ static void Skel_FinishModel (qmodel_t *mod, aliashdr_t *outhdr, const skelbound
 ================
 Skel_FreeSurfaces
 
-Releases a partly built model, so a rejected file leaves nothing behind.
+Releases a partly built model, so a rejected file leaves nothing behind. That includes the skins
+of the surfaces loaded before the failure: they belong to the model, which stays registered, so
+they would otherwise only go when the model is cleared, and each new attempt would load them again.
 ================
 */
+static void Skel_FreeSurfaceTexture (struct gltexture_s *(*textures)[MAX_FRAMEGROUPS], int skin_index, int framegroup_index)
+{
+	struct gltexture_s *texture = textures[skin_index][framegroup_index];
+	if (!texture)
+		return;
+	// Mod_LoadMDXSkinsByIndex fills the missing framegroups of a skin with its other textures
+	for (int earlier = 0; earlier < framegroup_index; earlier++)
+		if (textures[skin_index][earlier] == texture)
+			return;
+	TexMgr_FreeTexture (texture);
+}
+
 static void Skel_FreeSurfaces (aliashdr_t *outhdr, size_t nummeshes, size_t hdrsize)
 {
 	if (!outhdr)
@@ -802,7 +816,14 @@ static void Skel_FreeSurfaces (aliashdr_t *outhdr, size_t nummeshes, size_t hdrs
 	{
 		aliashdr_t *hdr = (aliashdr_t *)((byte *)outhdr + surface_index * hdrsize);
 		for (int skin_index = 0; skin_index < MAX_SKINS; skin_index++)
+		{
 			SAFE_FREE (hdr->texels[skin_index]);
+			for (int framegroup_index = 0; framegroup_index < MAX_FRAMEGROUPS; framegroup_index++)
+			{
+				Skel_FreeSurfaceTexture (hdr->gltextures, skin_index, framegroup_index);
+				Skel_FreeSurfaceTexture (hdr->fbtextures, skin_index, framegroup_index);
+			}
+		}
 	}
 	GLMesh_DeleteMeshBuffers (outhdr);
 	Mem_Free (outhdr);
