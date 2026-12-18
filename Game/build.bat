@@ -1,0 +1,1 @@
+gmqcc -std=fteqcc -fftepp -g -O1

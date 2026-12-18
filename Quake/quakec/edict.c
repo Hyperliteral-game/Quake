@@ -2128,43 +2128,6 @@ qboolean PR_LoadProgs (const char *filename, qboolean fatal, unsigned int needcr
 			return false;
 		}
 	}
-	if (qcvm->progs->crc != needcrc)
-	{
-		if (fatal)
-			Host_Error ("%s system vars have been modified, progdefs.h is out of date", filename);
-		else
-		{
-			switch (qcvm->progs->crc)
-			{
-			case 22390: // full csqc
-				Con_Printf ("%s - full csqc is not supported\n", filename);
-				break;
-			case 52195: // dp csqc
-				Con_Printf ("%s - obsolete csqc is not supported\n", filename);
-				break;
-			case 54730: // quakeworld
-				Con_Printf ("%s - quakeworld gamecode is not supported\n", filename);
-				break;
-			case 26940: // prerelease
-				Con_Printf ("%s - prerelease gamecode is not supported\n", filename);
-				break;
-			case 32401: // tenebrae
-				Con_Printf ("%s - tenebrae gamecode is not supported\n", filename);
-				break;
-			case 38488: // hexen2 release
-			case 26905: // hexen2 mission pack
-			case 14046: // hexen2 demo
-				Con_Printf ("%s - hexen2 gamecode is not supported\n", filename);
-				break;
-			// case 5927: //nq PROGHEADER_CRC as above. shouldn't happen, obviously.
-			default:
-				Con_Printf ("%s system vars are not supported\n", filename);
-				break;
-			}
-			qcvm->progs = NULL;
-			return false;
-		}
-	}
 	Con_DPrintf ("%s occupies %uK.\n", filename, (unsigned)(com_filesize / 1024u));
 
 	qcvm->functions = (dfunction_t *)((byte *)qcvm->progs + qcvm->progs->ofs_functions);
