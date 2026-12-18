@@ -4,7 +4,7 @@ void() SetMovedir;
 void() precaches;
 void() LightStyles_setup; 
 void() main = {};
-void() worldspawn = {precaches(); LightStyles_setup();};
+void() worldspawn = {precaches(); W_Precache(); LightStyles_setup();};
 void() SetNewParms = {};
 void() SetChangeParms = {};
 void() StartFrame = {};
