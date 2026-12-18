@@ -3,6 +3,8 @@ void(entity targ, entity attacker) Killed =
 	local entity oself;
 	if (targ.health < -99)
 		targ.health = -99; // don't let sbar look bad if a player
+	if (targ.flags & FL_MONSTER)
+		killed_monsters = killed_monsters + 1;
 	targ.takedamage = DAMAGE_NO;
 	targ.touch = SUB_Null;
 	oself = self;
@@ -52,7 +54,7 @@ void(entity targ, entity inflictor, entity attacker, float damage) T_Damage = {
         return;
 		
 // do the damage
-    targ.health = targ.health - damage;
+    targ.health = targ.health - take;
     if (targ.health <= 0)
     {
         Killed (targ, attacker);

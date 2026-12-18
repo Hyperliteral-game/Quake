@@ -83,30 +83,34 @@ void() respawn =
 
 void() PlayerPreThink =
 {
- CheckImpulses();
- Chasecam_Update();
- SetClientFrame ();
- WaterMove ();
- if (self.deadflag >= DEAD_DEAD)
- {
- PlayerDeathThink ();
- return;
- }
+	CheckImpulses();
+	Chasecam_Update();
+	SetClientFrame ();
+	WaterMove ();
+	if (self.deadflag >= DEAD_DEAD)
+	{
+		PlayerDeathThink ();
+		return;
+	}
 
- if (self.deadflag == DEAD_DYING)
- return; // dying so do nothing
+	if (self.deadflag == DEAD_DYING)
+		return; // dying so do nothing
 
- Crouch_Update ();
+	Crouch_Update ();
 
- if (self.button0)
- {
- W_Attack ();
- }
+	if (self.button0)
+		W_Attack ();
 
- if (self.button2)
- {
- PlayerJump ();
- }
+	if (time >= self.attack_finished)
+	{
+		self.weaponframe = 0;
+		self.effects = self.effects - (self.effects & EF_MUZZLEFLASH);
+	}
+
+	if (self.button2)
+	{
+		PlayerJump ();
+	}
 };
 
 void() PutClientInServer =
@@ -120,12 +124,6 @@ self.solid = SOLID_SLIDEBOX; // Things sort of 'slide' past me
 self.movetype = MOVETYPE_WALK; // Yes I want to walk 
 self.flags = FL_CLIENT; // Yes, I'm a client 
 
-self.items = IT_AXE | IT_SHOTGUN;
-self.ammo_shells = 25;
-self.weapon = IT_SHOTGUN; // Shotgun as default
-self.attack_finished = 0;
-W_SetCurrentAmmo();
-
 self.th_die = PlayerDie;
 self.th_pain = PlayerPain;
 
@@ -135,6 +133,11 @@ self.fixangle = TRUE; // Turn this way immediately
 
 setmodel (self, "progs/player.mdl"); // Set player model
 setsize (self, VEC_HULL_MIN, VEC_HULL_MAX); // Set my size 
+
+self.items = self.items | IT_AXE | IT_SHOTGUN;
+self.weapon = IT_SHOTGUN;
+self.ammo_shells = 25;
+self.currentammo = self.ammo_shells;
 
 self.crouching = FALSE;
 self.crouch_held = FALSE;
@@ -176,13 +179,4 @@ void() PlayerPostThink =
         }
         if (!(self.flags & FL_ONGROUND))
                 self.jump_flag = self.velocity_z;
-
-        // Reset viewmodel animation frame and muzzle flash once cooldown finishes
-        if (time >= self.attack_finished)
-        {
-                if (self.weaponframe != 0)
-                        self.weaponframe = 0;
-                if (self.effects & EF_MUZZLEFLASH)
-                        self.effects = self.effects - (self.effects & EF_MUZZLEFLASH);
-        }
 };

@@ -1,364 +1,288 @@
+// Elevators & moving platforms (gmqcc -std=fteqcc)
 
+float LIFT_START_LOW = 1;
 
-void() plat_center_touch;
-void() plat_outside_touch;
-void() plat_trigger_use;
-void() plat_go_up;
-void() plat_go_down;
-void() plat_crush;
-float PLAT_LOW_TRIGGER = 1;
+.entity lift_sensor;
+.float lift_speed;
+.float lift_wait;
 
-void() plat_spawn_inside_trigger =
+void() Lift_Ascend;
+void() Lift_Descend;
+void() Track_Step;
+
+void() Lift_AtTop =
 {
-	local entity	trigger;
-	local vector	tmin, tmax;
+	if (self.noise1 != "")
+		sound(self, CHAN_VOICE, self.noise1, 1, ATTN_NORM);
 
-//
-// middle trigger
-//	
-	trigger = spawn();
-	trigger.touch = plat_center_touch;
-	trigger.movetype = MOVETYPE_NONE;
-	trigger.solid = SOLID_TRIGGER;
-	trigger.enemy = self;
-	
-	tmin = self.mins + '25 25 0';
-	tmax = self.maxs - '25 25 -8';
-	tmin_z = tmax_z - (self.pos1_z - self.pos2_z + 8);
-	if (self.spawnflags & PLAT_LOW_TRIGGER)
-		tmax_z = tmin_z + 8;
-	
-	if (self.size_x <= 50)
-	{
-		tmin_x = (self.mins_x + self.maxs_x) / 2;
-		tmax_x = tmin_x + 1;
-	}
-	if (self.size_y <= 50)
-	{
-		tmin_y = (self.mins_y + self.maxs_y) / 2;
-		tmax_y = tmin_y + 1;
-	}
-	
-	setsize (trigger, tmin, tmax);
-};
-
-void() plat_hit_top =
-{
-	sound (self, CHAN_VOICE, self.noise1, 1, ATTN_NORM);
 	self.state = STATE_RAISED;
-	self.think = plat_go_down;
-	self.nextthink = self.ltime + 3;
+	self.think = Lift_Descend;
+	self.nextthink = self.ltime + self.lift_wait;
 };
 
-void() plat_hit_bottom =
+void() Lift_AtBottom =
 {
-	sound (self, CHAN_VOICE, self.noise1, 1, ATTN_NORM);
+	if (self.noise1 != "")
+		sound(self, CHAN_VOICE, self.noise1, 1, ATTN_NORM);
+
 	self.state = STATE_LOWERED;
 };
 
-void() plat_go_down =
+void() Lift_Descend =
 {
-	sound (self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
+	if (self.noise != "")
+		sound(self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
+
 	self.state = STATE_DOWN;
-	SUB_CalcMove (self.pos2, self.speed, plat_hit_bottom);
+	SUB_CalcMove(self.pos2, self.lift_speed, Lift_AtBottom);
+
+	dprint("Lift_Descend ltime=");
+	dprint(ftos(self.ltime));
+	dprint(" vel_z=");
+	dprint(ftos(self.velocity_z));
+	dprint(" nextthink=");
+	dprint(ftos(self.nextthink));
+	dprint("\n");
 };
 
-void() plat_go_up =
+void() Lift_Ascend =
 {
-	sound (self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
+	if (self.noise != "")
+		sound(self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
+
 	self.state = STATE_UP;
-	SUB_CalcMove (self.pos1, self.speed, plat_hit_top);
+	SUB_CalcMove(self.pos1, self.lift_speed, Lift_AtTop);
+
+	dprint("Lift_Ascend ltime=");
+	dprint(ftos(self.ltime));
+	dprint(" vel_z=");
+	dprint(ftos(self.velocity_z));
+	dprint(" nextthink=");
+	dprint(ftos(self.nextthink));
+	dprint("\n");
 };
 
-void() plat_center_touch =
+void() Lift_Blocked =
 {
-	if (other.classname != "player")
-		return;
-		
-	if (other.health <= 0)
-		return;
+	if (other.takedamage)
+		T_Damage(other, self, self, 2);
 
-	self = self.enemy;
-	if (self.state == STATE_LOWERED)
-		plat_go_up ();
-	else if (self.state == STATE_RAISED)
-		self.nextthink = self.ltime + 1;	// delay going down
-};
-
-void() plat_outside_touch =
-{
-	if (other.classname != "player")
-		return;
-
-	if (other.health <= 0)
-		return;
-		
-//dprint ("plat_outside_touch\n");
-	self = self.enemy;
-	if (self.state == STATE_RAISED)
-		plat_go_down ();
-};
-
-void() plat_trigger_use =
-{
-	if (self.think)
-		return;		// allready activated
-	plat_go_down();
-};
-
-
-void() plat_crush =
-{
-//dprint ("plat_crush\n");
-
-	T_Damage (other, self, self, 1);
-	
 	if (self.state == STATE_UP)
-		plat_go_down ();
+		Lift_Descend();
 	else if (self.state == STATE_DOWN)
-		plat_go_up ();
-	else
-		objerror ("plat_crush: bad self.state\n");
+		Lift_Ascend();
 };
 
-void() plat_use =
+void() Lift_SensorTouch =
+{
+	local entity oself;
+
+	if (other.classname != "player" || other.health <= 0)
+		return;
+
+	if (!self.owner)
+		return;
+
+	oself = self;
+	self = self.owner;
+
+	if (self.state == STATE_LOWERED)
+		Lift_Ascend();
+	else if (self.state == STATE_RAISED)
+		self.nextthink = self.ltime + 1.0;
+
+	self = oself;
+};
+
+void() Lift_Use =
 {
 	self.use = SUB_Null;
-	if (self.state != STATE_UP)
-		objerror ("plat_use: not in up state");
-	plat_go_down();
+	if (self.state == STATE_RAISED || self.state == STATE_UP)
+		Lift_Descend();
+	else
+		Lift_Ascend();
 };
 
+void() Lift_CreateSensor =
+{
+	local entity sensor;
+	local vector smin, smax;
 
-/*QUAKED func_plat (0 .5 .8) ? PLAT_LOW_TRIGGER
-speed	default 150
+	sensor = spawn();
+	sensor.classname = "lift_sensor";
+	sensor.owner = self;
+	sensor.movetype = MOVETYPE_NONE;
+	sensor.solid = SOLID_TRIGGER;
+	sensor.touch = Lift_SensorTouch;
 
-Plats are always drawn in the extended position, so they will light correctly.
+	smin = self.mins + '24 24 0';
+	smax = self.maxs + '-24 -24 8';
+	smin_z = smax_z - ((self.pos1_z - self.pos2_z) + 8);
 
-If the plat is the target of another trigger or button, it will start out disabled in the extended position until it is trigger, when it will lower and become a normal plat.
+	if (self.spawnflags & LIFT_START_LOW)
+		smax_z = smin_z + 8;
 
-If the "height" key is set, that will determine the amount the plat moves, instead of being implicitly determined by the model's height.
-Set "sounds" to one of the following:
-1) base fast
-2) chain slow
-*/
+	if (self.size_x <= 48)
+	{
+		smin_x = (self.mins_x + self.maxs_x) * 0.5 - 8;
+		smax_x = smin_x + 8;
+	}
+	if (self.size_y <= 48)
+	{
+		smin_y = (self.mins_y + self.maxs_y) * 0.5 - 8;
+		smax_y = smin_y + 8;
+	}
 
+	setsize(sensor, smin, smax);
+	self.lift_sensor = sensor;
+};
 
 void() func_plat =
-
 {
-local entity t;
+	if (!self.speed)
+		self.lift_speed = 150;
+	else
+		self.lift_speed = self.speed;
 
-	if (!self.t_length)
-		self.t_length = 80;
-	if (!self.t_width)
-		self.t_width = 10;
-
-	if (self.sounds == 0)
-		self.sounds = 2;
-// FIX THIS TO LOAD A GENERIC PLAT SOUND
+	if (!self.wait)
+		self.lift_wait = 3.0;
+	else
+		self.lift_wait = self.wait;
 
 	if (self.sounds == 1)
 	{
-		precache_sound ("plats/plat1.wav");
-		precache_sound ("plats/plat2.wav");
+		precache_sound("plats/plat1.wav");
+		precache_sound("plats/plat2.wav");
 		self.noise = "plats/plat1.wav";
 		self.noise1 = "plats/plat2.wav";
 	}
-
-	if (self.sounds == 2)
+	else if (self.sounds == 2)
 	{
-		precache_sound ("plats/medplat1.wav");
-		precache_sound ("plats/medplat2.wav");
+		precache_sound("plats/medplat1.wav");
+		precache_sound("plats/medplat2.wav");
 		self.noise = "plats/medplat1.wav";
 		self.noise1 = "plats/medplat2.wav";
 	}
 
-
-	self.mangle = self.angles;
 	self.angles = '0 0 0';
-
 	self.classname = "plat";
 	self.solid = SOLID_BSP;
 	self.movetype = MOVETYPE_PUSH;
-	setorigin (self, self.origin);	
-	setmodel (self, self.model);
-	setsize (self, self.mins , self.maxs);
+	self.blocked = Lift_Blocked;
 
-	self.blocked = plat_crush;
-	if (!self.speed)
-		self.speed = 150;
+	setmodel(self, self.model);
+	setsize(self, self.mins, self.maxs);
+	setorigin(self, self.origin);
 
-// pos1 is the top position, pos2 is the bottom
 	self.pos1 = self.origin;
 	self.pos2 = self.origin;
 	if (self.height)
 		self.pos2_z = self.origin_z - self.height;
 	else
-		self.pos2_z = self.origin_z - self.size_z + 8;
+		self.pos2_z = self.origin_z - (self.size_z - 8);
 
-	self.use = plat_trigger_use;
+	Lift_CreateSensor();
 
-	plat_spawn_inside_trigger ();	// the "start moving" trigger	
-
-	if (self.targetname)
+	if (self.targetname != "")
 	{
-		self.state = STATE_UP;
-		self.use = plat_use;
+		self.state = STATE_RAISED;
+		self.use = Lift_Use;
 	}
 	else
 	{
-		setorigin (self, self.pos2);
+		setorigin(self, self.pos2);
 		self.state = STATE_LOWERED;
 	}
 };
 
-//============================================================================
+// --- Waypoint platform (func_train) ---
 
-void() train_next;
-void() func_train_find;
-
-void() train_blocked =
+void() Track_Blocked =
 {
-	//if (time < self.attack_finished)
-		//return;
-	//self.attack_finished = time + 0.5;
-	T_Damage (other, self, self, self.dmg);
-};
-void() train_use =
-{
-	if (self.think != func_train_find)
-		return;		// already activated
-	train_next();
+	if (other.takedamage && self.dmg)
+		T_Damage(other, self, self, self.dmg);
 };
 
-void() train_wait =
+void() Track_Wait =
 {
-	if (self.wait)
-	{
+	if (self.wait > 0)
 		self.nextthink = self.ltime + self.wait;
-		sound (self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
-	}
 	else
-		self.nextthink = self.ltime + 0.1;
-	
-	self.think = train_next;
+		self.nextthink = self.ltime + 0.05;
+
+	self.think = Track_Step;
 };
 
-void() train_next =
+void() Track_Step =
 {
-	local entity	targ;
+	local entity node;
 
-	targ = find (world, targetname, self.target);
-	self.target = targ.target;
-	if (!self.target)
-		objerror ("train_next: no next target");
-	if (targ.wait)
-		self.wait = targ.wait;
-	else
-		self.wait = 0;
-	sound (self, CHAN_VOICE, self.noise1, 1, ATTN_NORM);
-	SUB_CalcMove (targ.origin - self.mins, self.speed, train_wait);
+	node = find(world, targetname, self.target);
+	if (!node)
+		return;
+
+	self.target = node.target;
+	self.wait = node.wait;
+
+	if (self.noise1 != "")
+		sound(self, CHAN_VOICE, self.noise1, 1, ATTN_NORM);
+
+	SUB_CalcMove(node.origin - self.mins, self.lift_speed, Track_Wait);
 };
 
-void() func_train_find =
-
+void() Track_Use =
 {
-	local entity	targ;
-
-	targ = find (world, targetname, self.target);
-	self.target = targ.target;
-	setorigin (self, targ.origin - self.mins);
-	if (!self.targetname)
-	{	// not triggered, so start immediately
-		self.nextthink = self.ltime + 0.1;
-		self.think = train_next;
-	}
+	if (self.think != Track_Step)
+		return;
+	Track_Step();
 };
 
-/*QUAKED func_train (0 .5 .8) ?
-Trains are moving platforms that players can ride.
-The targets origin specifies the min point of the train at each corner.
-The train spawns at the first target it is pointing at.
-If the train is the target of a button or trigger, it will not begin moving until activated.
-speed	default 100
-dmg		default	2
-sounds
-1) ratchet metal
+void() Track_Init =
+{
+	local entity first_node;
 
-*/
-void() func_train =
-{	
-	if (!self.speed)
-		self.speed = 100;
-	if (!self.target)
-		objerror ("func_train without a target");
-	if (!self.dmg)
-		self.dmg = 2;
+	first_node = find(world, targetname, self.target);
+	if (!first_node)
+		return;
 
-	if (self.sounds == 0)
+	self.target = first_node.target;
+	setorigin(self, first_node.origin - self.mins);
+
+	if (self.targetname == "")
 	{
-		self.noise = ("misc/null.wav");
-		precache_sound ("misc/null.wav");
-		self.noise1 = ("misc/null.wav");
-		precache_sound ("misc/null.wav");
+		self.think = Track_Step;
+		self.nextthink = self.ltime + 0.1;
 	}
+};
+
+void() func_train =
+{
+	if (!self.speed)
+		self.lift_speed = 100;
+	else
+		self.lift_speed = self.speed;
+
+	if (!self.target)
+		return;
 
 	if (self.sounds == 1)
 	{
-		self.noise = ("plats/train2.wav");
-		precache_sound ("plats/train2.wav");
-		self.noise1 = ("plats/train1.wav");
-		precache_sound ("plats/train1.wav");
+		precache_sound("plats/train1.wav");
+		precache_sound("plats/train2.wav");
+		self.noise = "plats/train2.wav";
+		self.noise1 = "plats/train1.wav";
 	}
 
-	self.cnt = 1;
+	self.classname = "train";
 	self.solid = SOLID_BSP;
 	self.movetype = MOVETYPE_PUSH;
-	self.blocked = train_blocked;
-	self.use = train_use;
-	self.classname = "train";
+	self.blocked = Track_Blocked;
+	self.use = Track_Use;
 
-	setmodel (self, self.model);
-	setsize (self, self.mins , self.maxs);
-	setorigin (self, self.origin);
+	setmodel(self, self.model);
+	setsize(self, self.mins, self.maxs);
+	setorigin(self, self.origin);
 
-// start trains on the second frame, to make sure their targets have had
-// a chance to spawn
+	self.think = Track_Init;
 	self.nextthink = self.ltime + 0.1;
-	self.think = func_train_find;
 };
-
-/*QUAKED misc_teleporttrain (0 .5 .8) (-8 -8 -8) (8 8 8)
-This is used for the final bos
-*/
-void() misc_teleporttrain =
-{	
-	if (!self.speed)
-		self.speed = 100;
-	if (!self.target)
-		objerror ("func_train without a target");
-
-	self.cnt = 1;
-	self.solid = SOLID_NOT;
-	self.movetype = MOVETYPE_PUSH;
-	self.blocked = train_blocked;
-	self.use = train_use;
-	self.avelocity = '100 200 300';
-
-	self.noise = ("misc/null.wav");
-	precache_sound ("misc/null.wav");
-	self.noise1 = ("misc/null.wav");
-	precache_sound ("misc/null.wav");
-
-	precache_model2 ("progs/teleport.mdl");
-	setmodel (self, "progs/teleport.mdl");
-	setsize (self, self.mins , self.maxs);
-	setorigin (self, self.origin);
-
-// start trains on the second frame, to make sure their targets have had
-// a chance to spawn
-	self.nextthink = self.ltime + 0.1;
-	self.think = func_train_find;
-};
-

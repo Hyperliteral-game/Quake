@@ -33,7 +33,6 @@ void() monster_ogre             = {remove(self);};
 void() monster_demon1           = {remove(self);};
 void() monster_shambler         = {remove(self);};
 void() monster_knight           = {remove(self);};
-void() monster_army             = {remove(self);};
 void() monster_wizard           = {remove(self);};
 void() monster_dog              = {remove(self);};
 void() monster_zombie           = {remove(self);};
