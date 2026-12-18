@@ -53,6 +53,7 @@ void () SetClientFrame = // note: call whenever weapon frames are called
     if (self.anim_time > time)
         return; // don't call every frame, if it is the animations will play too fast
     self.anim_time = time + 0.1;
+    W_WeaponFrame (); // view model shot animation runs at the same 10 Hz rate
     local float anim_change, run;
     if (self.velocity_x || self.velocity_y)
         run = TRUE;
@@ -84,18 +85,132 @@ void () SetClientFrame = // note: call whenever weapon frames are called
     self.anim_run = run;
     if (self.velocity_x || self.velocity_y)
     { // running
-        self.frame = $rockrun1;
-        self.anim_end = $rockrun6;
+        if (self.weapon == IT_AXE)
+        { // the axe has its own one-handed poses
+            self.frame = $axrun1;
+            self.anim_end = $axrun6;
+        }
+        else
+        {
+            self.frame = $rockrun1;
+            self.anim_end = $rockrun6;
+        }
     }
     else
     { // standing
-        self.frame = $stand1;
-        self.anim_end = $stand5;
+        if (self.weapon == IT_AXE)
+        {
+            self.frame = $axstnd1;
+            self.anim_end = $axstnd12;
+        }
+        else
+        {
+            self.frame = $stand1;
+            self.anim_end = $stand5;
+        }
     }
+};
+
+void () PlayerAttackAnim = // called by W_Attack for every shot
+{
+    local float r;
+    if (self.anim_priority == ANIM_DEATH)
+        return;
+    self.anim_priority = ANIM_ATTACK;
+    self.anim_time = time + 0.1; // show the first attack frame for a full step
+    if (self.weapon == IT_AXE)
+    { // four different swings
+        r = random();
+        if (r < 0.25)
+        {
+            self.frame = $axatt1;
+            self.anim_end = $axatt6;
+        }
+        else if (r < 0.5)
+        {
+            self.frame = $axattb1;
+            self.anim_end = $axattb6;
+        }
+        else if (r < 0.75)
+        {
+            self.frame = $axattc1;
+            self.anim_end = $axattc6;
+        }
+        else
+        {
+            self.frame = $axattd1;
+            self.anim_end = $axattd6;
+        }
+    }
+    else if (self.weapon == IT_SHOTGUN || self.weapon == IT_SUPER_SHOTGUN)
+    {
+        self.frame = $shotatt1;
+        self.anim_end = $shotatt6;
+    }
+    else if (self.weapon == IT_NAILGUN || self.weapon == IT_SUPER_NAILGUN)
+    { // one frame per nail, alternating with the barrel frame (SetClientFrame resets self.frame between shots)
+        if (self.weaponframe & 1)
+            self.frame = $nailatt2;
+        else
+            self.frame = $nailatt1;
+        self.anim_end = self.frame;
+    }
+    else if (self.weapon == IT_LIGHTNING)
+    {
+        if (self.weaponframe & 1)
+            self.frame = $light2;
+        else
+            self.frame = $light1;
+        self.anim_end = self.frame;
+    }
+    else
+    { // grenade and rocket launcher
+        self.frame = $rockatt1;
+        self.anim_end = $rockatt6;
+    }
+};
+
+void () GibPlayer = // overkill: the body bursts into gibs and self becomes the head
+{
+    ThrowHead ("progs/h_player.mdl", self.health);
+    ThrowGib ("progs/gib1.mdl", self.health);
+    ThrowGib ("progs/gib2.mdl", self.health);
+    ThrowGib ("progs/gib3.mdl", self.health);
+
+    self.deadflag = DEAD_DEAD;
+    // keep SetClientFrame on the single head frame
+    self.anim_priority = ANIM_DEATH;
+    self.frame = 0;
+    self.anim_end = 0;
+
+    if (damage_attacker.classname == "teledeath")
+    {
+        sound (self, CHAN_VOICE, "player/teledth1.wav", 1, ATTN_NONE);
+        return;
+    }
+    if (random() < 0.5)
+        sound (self, CHAN_VOICE, "player/gib.wav", 1, ATTN_NONE);
+    else
+        sound (self, CHAN_VOICE, "player/udeath.wav", 1, ATTN_NONE);
 };
 
 void () PlayerDie =
 {
+    // powerups end with the player
+    self.items = self.items - (self.items & (IT_INVISIBILITY | IT_INVULNERABILITY | IT_SUIT | IT_QUAD));
+    self.invisible_finished = 0;
+    self.invincible_finished = 0;
+    self.super_damage_finished = 0;
+    self.radsuit_finished = 0;
+    self.effects = 0;
+    if (modelindex_player)
+        self.modelindex = modelindex_player; // back from the invisible eyes model
+
+    if (deathmatch || coop)
+        DropBackpack ();
+
+    self.weaponmodel = string_null;
+    self.weaponframe = 0;
     self.view_ofs = '0 0 -8';
     self.angles_x = self.angles_z = 0;
     self.deadflag = DEAD_DYING;
@@ -105,11 +220,22 @@ void () PlayerDie =
     if (self.velocity_z < 10)
         self.velocity_z = self.velocity_z + random()*300;
 
+    if (self.health < -40)
+    {
+        GibPlayer ();
+        return;
+    }
+
     local float rand;
     rand = rint ((random() * 4) + 1); // rand = 1-5
 
     self.anim_priority = ANIM_DEATH;
-    if (rand == 1)
+    if (self.weapon == IT_AXE)
+    { // the axe has its own death
+        self.frame = $axdeth1;
+        self.anim_end = $axdeth9;
+    }
+    else if (rand == 1)
     {
         self.frame = $deatha1;
         self.anim_end = $deatha11;
@@ -184,11 +310,19 @@ void() PainSound =
 
 void () PlayerPain =
 {
-    if (self.anim_priority < ANIM_PAIN)
-    { // call only if not attacking and not already in pain
+    if (self.anim_priority < ANIM_PAIN && self.invisible_finished <= time)
+    { // call only if not attacking and not already in pain; the invisible eyes have no pain frames
         self.anim_priority = ANIM_PAIN;
-        self.frame = $pain1;
-        self.anim_end = $pain6;
+        if (self.weapon == IT_AXE)
+        {
+            self.frame = $axpain1;
+            self.anim_end = $axpain6;
+        }
+        else
+        {
+            self.frame = $pain1;
+            self.anim_end = $pain6;
+        }
     }
     PainSound ();
 };

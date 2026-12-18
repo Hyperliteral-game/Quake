@@ -3,7 +3,6 @@
 progs.dat                                           // Output File
 
 defs.qc                                             // Definitions
-contract_rules.qc                                   // Temporary bodies of other gameplay files (removed when they are merged)
 contract_world.qc                                   // Temporary shared stubs (removed at integration)
 subs.qc                                             // SUB Functions
 internal.qc                                         // Internal Entity Management
@@ -13,6 +12,8 @@ chasecam.qc                                         // Chasecam/Thirdperson view
 main.qc                                             // Main subroutines
 damage.qc					                        // Damage Releated Stuff
 weapons.qc                                          // Weaponry
+items.qc                                            // Pickups
+powerups.qc                                         // Powerup timers
 impulses.qc                                         // Impulses
 player.qc                                           // Player Animations
 movement.qc                                         // Player Movement
