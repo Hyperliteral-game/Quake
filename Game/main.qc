@@ -16,6 +16,8 @@ void() precaches =
  precache_sound ("player/drown2.wav"); // drowning pain
  precache_sound ("player/lburn1.wav"); // slime/lava burn
  precache_sound ("player/lburn2.wav"); // slime/lava burn
+ precache_sound("weapons/ax1.wav");
+ precache_sound("weapons/guncock.wav");
  precache_sound ("player/pain1.wav");
  precache_sound ("player/pain2.wav");
  precache_sound ("player/pain3.wav");
@@ -45,6 +47,8 @@ void() precaches =
  precache_sound ("misc/r_tele5.wav");
  precache_sound ("items/armor1.wav"); // armor pickup
  precache_sound ("items/itembk2.wav");
+ precache_model("progs/v_axe.mdl");
+ precache_model("progs/v_shot.mdl");
 };
 void() InitTrigger =
 {

@@ -27,5 +27,7 @@ void() CheckImpulses =
 	if (self.impulse == 100) {ChaseCam_Toggle();}
 	if (self.impulse == 255) {CheatsCheck();}
 	if (self.impulse == -1)  {CheatsCheck();}
+	if (self.impulse == 1)   {W_ChangeWeapon(IT_AXE);}
+	if (self.impulse == 2)   {W_ChangeWeapon(IT_SHOTGUN);}
 	self.impulse = 0;
 };

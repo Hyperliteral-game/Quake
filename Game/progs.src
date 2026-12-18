@@ -9,7 +9,8 @@ ambient.qc                                          // Ambients
 lights.qc                                           // Light Entities
 chasecam.qc                                         // Chasecam/Thirdperson view
 main.qc                                             // Main subroutines
-damage.qc					    // Damage Releated Stuff
+damage.qc					                        // Damage Releated Stuff
+weapons.qc                                          // Weaponry
 impulses.qc                                         // Impulses
 player.qc                                           // Player Animations
 client.qc                                           // Client subroutines

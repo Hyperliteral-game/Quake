@@ -115,6 +115,12 @@ self.solid = SOLID_SLIDEBOX; // Things sort of 'slide' past me
 self.movetype = MOVETYPE_WALK; // Yes I want to walk 
 self.flags = FL_CLIENT; // Yes, I'm a client 
 
+self.items = IT_AXE | IT_SHOTGUN;
+self.ammo_shells = 25;
+self.weapon = IT_SHOTGUN; // Shotgun as default
+self.attack_finished = 0;
+W_SetCurrentAmmo();
+
 self.th_die = PlayerDie;
 self.th_pain = PlayerPain;
 

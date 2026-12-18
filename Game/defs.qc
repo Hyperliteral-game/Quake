@@ -122,6 +122,11 @@ void()          PlayerJump; // player jump function
 void()          func_wall_use; // many entities will use this at future
 void()		PlaceItem;
 
+float   IT_SHOTGUN = 1;
+float   IT_AXE     = 4096;
+
+.float  attack_finished;
+
 // Built In functions
 void(vector ang) makevectors			= #1;	// sets v_forward, etc globals
 void(entity e, vector o) setorigin		= #2;
