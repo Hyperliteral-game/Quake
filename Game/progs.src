@@ -4,6 +4,7 @@ progs.dat                                           // Output File
 
 defs.qc                                             // Definitions
 contract_rules.qc                                   // Temporary bodies of other gameplay files (removed when they are merged)
+contract_world.qc                                   // Temporary shared stubs (removed at integration)
 subs.qc                                             // SUB Functions
 internal.qc                                         // Internal Entity Management
 ambient.qc                                          // Ambients
@@ -21,6 +22,8 @@ finale.qc                                           // Episode bosses and ending
 client.qc                                           // Client subroutines
 rules.qc                                            // Spawn points, level parms, obituaries, intermission
 misc.qc                                             // Misc Entities
+doors.qc                                            // Doors and secret doors
 plats.qc                                            // Plats Entities
 triggers.qc                                         // Triggers
+world.qc                                            // Markers, traps and props
 dummys.qc                                           // Null spawn functions 

@@ -7,14 +7,3 @@ void() CheckPowerups = {};
 
 // weapons.qc
 void() W_Precache = {};
-
-// subs.qc: moves another entity with the normal mover
-void(entity ent, vector tdest, float tspeed, void() func) SUB_CalcMoveEnt =
-{
-	local entity oself;
-
-	oself = self;
-	self = ent;
-	SUB_CalcMove (tdest, tspeed, func);
-	self = oself;
-};

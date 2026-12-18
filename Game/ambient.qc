@@ -2,7 +2,7 @@ void(string soundfile, float volume) doambient;
 
 void() ambient_suck_wind = {doambient("ambience/suck1.wav", 1);};
 void() ambient_flouro_buzz = {doambient("ambience/buzz1.wav", 1);};
-void() ambient_drip = {doambient("ambience/drip1.wav", 1);};
+void() ambient_drip = {doambient("ambience/drip1.wav", 0.5);};
 void() ambient_comp_hum = {doambient("ambience/comp1.wav", 1);};
 void() ambient_drone = {doambient("ambience/drone6.wav", 0.5);};
 void() ambient_thunder = {doambient("ambience/thunder1.wav", 0.5);};
