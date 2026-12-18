@@ -1611,6 +1611,9 @@ static void IQM_ReadWords (void *out, const byte *in, size_t size)
 
 static qboolean IQM_InFile (uint32_t ofs, uint64_t count, uint64_t elemsize, size_t filesize)
 {
+	// an empty block is never read, so its offset does not matter (converters leave stale ones)
+	if (count == 0)
+		return true;
 	return (uint64_t)ofs + count * elemsize <= (uint64_t)filesize;
 }
 
