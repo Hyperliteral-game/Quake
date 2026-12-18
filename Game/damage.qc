@@ -1,5 +1,3 @@
-.float watermove_inside; // last liquid contents the player was in, so enter/leave sounds play once
-
 // Random number in -1..1, used to scatter gibs
 float() Damage_CRandom =
 {
@@ -283,38 +281,13 @@ void(string gibname, float dm) ThrowHead =
 	self.avelocity = Damage_CRandom() * '0 600 0';
 };
 
-// Enter/leave sounds for liquids, played once per transition
-void() WaterMove_Sounds =
-{
-	if (!self.waterlevel)
-	{
-		if (self.watermove_inside)
-		{
-			sound (self, CHAN_BODY, "player/h2ojump.wav", 1, ATTN_NORM);
-			self.watermove_inside = 0;
-		}
-		return;
-	}
-
-	if (self.watermove_inside)
-		return;
-
-	if (self.watertype == CONTENT_LAVA)
-		sound (self, CHAN_BODY, "player/inlava.wav", 1, ATTN_NORM);
-	else if (self.watertype == CONTENT_WATER)
-		sound (self, CHAN_BODY, "player/inh2o.wav", 1, ATTN_NORM);
-	else if (self.watertype == CONTENT_SLIME)
-		sound (self, CHAN_BODY, "player/slmbrn2.wav", 1, ATTN_NORM);
-	self.watermove_inside = 1;
-};
-
 void() WaterMove = {
     if (self.movetype == MOVETYPE_NOCLIP)
         return;
     if (self.health < 0)
         return;
 
-    WaterMove_Sounds ();
+    // entering and leaving liquids sounds in PM_WaterTransition (movement.qc)
 
     // The biosuit carries its own air
     if (self.radsuit_finished > time)

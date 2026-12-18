@@ -157,7 +157,6 @@ self.super_time = 0;
 self.invincible_time = 0;
 self.invisible_time = 0;
 self.rad_time = 0;
-self.watermove_inside = 0;
 
 self.th_die = PlayerDie;
 self.th_pain = PlayerPain;
