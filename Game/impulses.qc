@@ -11,13 +11,11 @@ void() Crouch_Start =
 	self.crouch_held = TRUE;
 	self.crouching = TRUE;
 	setsize(self, '-16 -16 -24', '16 16 16');
-	bprint("crouch DOWN\n");
 };
 
 void() Crouch_Stop =
 {
 	self.crouch_held = FALSE;
-	bprint("crouch UP\n");
 };
 
 void() CheckImpulses =

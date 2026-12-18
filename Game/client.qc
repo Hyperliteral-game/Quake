@@ -98,6 +98,11 @@ void() PlayerPreThink =
 
  Crouch_Update ();
 
+ if (self.button0)
+ {
+ W_Attack ();
+ }
+
  if (self.button2)
  {
  PlayerJump ();
@@ -171,4 +176,13 @@ void() PlayerPostThink =
         }
         if (!(self.flags & FL_ONGROUND))
                 self.jump_flag = self.velocity_z;
+
+        // Reset viewmodel animation frame and muzzle flash once cooldown finishes
+        if (time >= self.attack_finished)
+        {
+                if (self.weaponframe != 0)
+                        self.weaponframe = 0;
+                if (self.effects & EF_MUZZLEFLASH)
+                        self.effects = self.effects - (self.effects & EF_MUZZLEFLASH);
+        }
 };

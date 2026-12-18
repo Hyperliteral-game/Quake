@@ -72,6 +72,9 @@ void() W_FireShotgun =
 		return;
 	}
 
+    self.effects = self.effects | EF_MUZZLEFLASH;
+    self.weaponframe = 1;
+
 	self.ammo_shells = self.ammo_shells - 1;
 	self.currentammo = self.ammo_shells;
 	self.punchangle_x = -2;
