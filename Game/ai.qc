@@ -627,15 +627,11 @@ void() monster_use =
 	self.think = FoundTarget;
 };
 
-// Start of every death: fire the monster's targets and let it fall
+// Start of every death. Killed (damage.qc) already fired the monster's targets
+// and cleared FL_FLY/FL_SWIM before calling th_die, so only the state is left.
 void() AI_MonsterDeath =
 {
-	self.flags = self.flags - (self.flags & (FL_FLY | FL_SWIM));
 	self.deadflag = DEAD_DEAD;
-	if (!self.target)
-		return;
-	activator = self.enemy;
-	SUB_UseTargets();
 };
 
 // Gibs the monster when its health went below gibhealth; returns TRUE if it did

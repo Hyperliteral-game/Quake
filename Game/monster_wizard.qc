@@ -96,7 +96,7 @@ void(entity attacker, float damage) wiz_pain =
 
 void() wiz_die =
 {
-	AI_MonsterDeath(); // clears FL_FLY so the body drops
+	AI_MonsterDeath();
 	if (AI_TryGib("progs/h_wizard.mdl", -40))
 		return;
 
