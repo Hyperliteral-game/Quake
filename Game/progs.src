@@ -14,6 +14,7 @@ damage.qc					                        // Damage Releated Stuff
 weapons.qc                                          // Weaponry
 impulses.qc                                         // Impulses
 player.qc                                           // Player Animations
+movement.qc                                         // Player Movement
 ai.qc                                               // AI
 monster_army.qc                                     // npc
 finale.qc                                           // Episode bosses and endings

@@ -2,10 +2,6 @@
 // They only let this branch compile and run on its own; the file is deleted when the
 // owning files are merged, and their real bodies take over.
 
-// movement.qc
-void() PM_PlayerSpawn = {};
-void() PM_PlayerPreThink = {};
-
 // powerups.qc
 void() CheckPowerups = {};
 

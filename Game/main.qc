@@ -4,12 +4,14 @@ void() SetMovedir;
 void() precaches;
 void() LightStyles_setup; 
 void() CheckRules; // rules.qc
+void() PM_Precache; // movement.qc
 void() main = {};
 void() worldspawn =
 {
  precaches();
  LightStyles_setup();
  W_Precache(); // assets the weapons spawn at runtime
+ PM_Precache(); // swimming and landing sounds
 };
 // SetNewParms and SetChangeParms live in rules.qc with the rest of the level-to-level rules
 void() StartFrame =
