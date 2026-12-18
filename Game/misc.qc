@@ -1,3 +1,5 @@
+void() func_wall_use; // used by the gates before its definition below
+
 void() func_illusionary =
 {
 	self.angles = '0 0 0';
@@ -168,8 +170,12 @@ void() button_fire =
 void() button_wait =
 {
         self.state = STATE_RAISED;
-        self.nextthink = self.ltime + self.wait;
-        self.think = button_return;
+        // wait -1 keeps the button pressed for good
+        if (self.wait != -1)
+        {
+                self.nextthink = self.ltime + self.wait;
+                self.think = button_return;
+        }
         activator = self.enemy;
         SUB_UseTargets();
         self.frame = 1; // use alternative textures
@@ -199,9 +205,10 @@ void() button_killed =
         button_fire ();
 };
 
+// A lava ball burns whatever it lands on, then disappears.
 void() fire_touch =
 {
-        T_Damage (self, world, world, 30);
+        T_Damage (other, self, self, 20);
         remove(self);
 };
 
@@ -214,7 +221,7 @@ void() fireball_fly =
         fireball.velocity = '0 0 1000';
         fireball.velocity_x = (random() * 100) - 50;
         fireball.velocity_y = (random() * 100) - 50;
-        fireball.velocity_z = self.speed + (random() * 210);
+        fireball.velocity_z = self.speed + (random() * 200);
         fireball.classname = "fireball";
         setmodel (fireball, "progs/lavaball.mdl");
         setsize (fireball, '0 0 0', '0 0 0');
@@ -222,7 +229,7 @@ void() fireball_fly =
         fireball.nextthink = time + 5;
         fireball.think = SUB_Remove;
         fireball.touch = fire_touch;
-        self.nextthink = time + (random() * 5) + 2;
+        self.nextthink = time + (random() * 5) + 3;
         self.think = fireball_fly;
 };
 
@@ -230,7 +237,7 @@ void() misc_fireball =
 {
         self.classname = "fireball";
         precache_model ("progs/lavaball.mdl");
-        self.nextthink = time + (random() * 6);
+        self.nextthink = time + (random() * 5);
         self.think = fireball_fly;
         if (!self.speed)
         self.speed = 1000;
@@ -255,6 +262,8 @@ void() func_button =
         {
                 self.noise = "buttons/switch04.wav";
         }
+        if (self.noise)
+                precache_sound (self.noise);
         SetMovedir ();
         self.movetype = MOVETYPE_PUSH;
         self.solid = SOLID_BSP;
