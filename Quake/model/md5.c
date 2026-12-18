@@ -317,6 +317,8 @@ Matrix3x4_Invert_General
 
 Full inverse, for bind poses that may carry a non-uniform scale (IQM joints have a scale per axis,
 which Matrix3x4_Invert_Simple does not handle). Returns false for a degenerate matrix.
+The determinant is compared with the product of the row lengths, the largest it can be, so the
+test does not depend on the scale: a rig built at 0.0001 units is as valid as one at 100.
 ================
 */
 static qboolean Matrix3x4_Invert_General (const float *in1, float *out)
@@ -325,7 +327,8 @@ static qboolean Matrix3x4_Invert_General (const float *in1, float *out)
 	const double d = in1[4], e = in1[5], f = in1[6];
 	const double g = in1[8], h = in1[9], i = in1[10];
 	const double det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-	if (!(fabs (det) > 1e-12))
+	const double row_lengths = sqrt ((a * a + b * b + c * c) * (d * d + e * e + f * f) * (g * g + h * h + i * i));
+	if (!isfinite (det) || !isfinite (row_lengths) || !(fabs (det) > 1e-6 * row_lengths))
 		return false;
 
 	const double inv_det = 1.0 / det;
