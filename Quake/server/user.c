@@ -526,6 +526,12 @@ void SV_ReadClientMove (usercmd_t *move)
 	move->sidemove = movevalues[1];
 	move->upmove = movevalues[2];
 
+	// Code Modification - Gamecode Player Movement: players with MOVETYPE_NONE are moved by the progs, and the move
+	// input otherwise only exists in host_client->cmd, so copy it into the optional .movement field (forward, side, up).
+	if (GetEdictFieldValid (movement))
+		VectorCopy (movevalues, GetEdictFieldEval (host_client->edict, movement)->vector);
+	// End of Code Modification - Gamecode Player Movement
+
 	// read buttons
 	host_client->edict->v.button0 = (buttonbits & 1) >> 0;
 	// button1 was meant to be 'use', but got reused by too many mods to get implemented now
