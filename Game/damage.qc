@@ -64,6 +64,17 @@ void(entity targ, entity inflictor, entity attacker, float damage) T_Damage = {
     if (attacker.super_damage_finished > time)
         damage = damage * 4;
 
+    // Knockback, also for the invulnerable so pentagram rocket jumps work.
+    // Living players move in the gamecode (MOVETYPE_NONE); dying bodies are
+    // tossed by the engine and noclip players are not pushed.
+    // FL_ONGROUND stays, so the ground friction of the next frame still applies.
+    if ( (inflictor != world) && ((targ.movetype == MOVETYPE_WALK) || ((targ.flags & FL_CLIENT) && targ.movetype == MOVETYPE_NONE && targ.deadflag == DEAD_NO)) )
+    {
+        dir = targ.origin - (inflictor.absmin + inflictor.absmax) * 0.5;
+        dir = normalize(dir);
+        targ.velocity = targ.velocity + dir*damage*8;
+    }
+
     // Invulnerability ignores everything except a telefrag, which must always win
     if (targ.invincible_finished >= time && damage < 50000)
     {
@@ -75,16 +86,6 @@ void(entity targ, entity inflictor, entity attacker, float damage) T_Damage = {
         return;
     }
 
-    // Knockback: players move in the gamecode (MOVETYPE_NONE), so they are matched by FL_CLIENT
-    if ( (inflictor != world) && ((targ.flags & FL_CLIENT) || (targ.movetype == MOVETYPE_WALK)) )
-    {
-        dir = targ.origin - (inflictor.absmin + inflictor.absmax) * 0.5;
-        dir = normalize(dir);
-        targ.velocity = targ.velocity + dir*damage*8;
-        // An upward push must leave the ground or the ground friction cancels it
-        if (targ.velocity_z > 0)
-            targ.flags = targ.flags - (targ.flags & FL_ONGROUND);
-    }
         save = ceil(targ.armortype*damage);
         if (save >= targ.armorvalue)
         {
