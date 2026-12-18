@@ -3,6 +3,7 @@
 progs.dat                                           // Output File
 
 defs.qc                                             // Definitions
+contract_weapons.qc                                 // Temporary shared stubs, removed at integration
 subs.qc                                             // SUB Functions
 internal.qc                                         // Internal Entity Management
 ambient.qc                                          // Ambients
