@@ -314,8 +314,11 @@ void() WaterMove = {
         self.pain_finished = time + 1;
     }
     if (self.watertype == CONTENT_LAVA && self.dmgtime < time)
-    { // do damage
-        self.dmgtime = time + 0.2;
+    { // do damage, the biosuit makes lava burn only once a second
+        if (self.radsuit_finished > time)
+            self.dmgtime = time + 1;
+        else
+            self.dmgtime = time + 0.2;
         self.deathtype = "lava";
         T_Damage (self, world, world, 6*self.waterlevel);
         self.deathtype = string_null;
