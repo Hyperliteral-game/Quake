@@ -23,7 +23,7 @@ void(float delay) Item_TakeAway =
 };
 
 // Ammo limits per type, the status bar only has room for three digits.
-void(entity who) bound_other_ammo =
+void(entity who) Ammo_ClampToMax =
 {
 	if (who.ammo_shells > 100)
 		who.ammo_shells = 100;
@@ -48,7 +48,7 @@ float(float weap) W_DeathmatchRank =
 };
 
 // self is the player.
-void(float new) Deathmatch_Weapon =
+void(float new) Weapon_SwitchOnPickup =
 {
 	if (W_DeathmatchRank (new) < W_DeathmatchRank (self.weapon))
 		self.weapon = new;
@@ -62,7 +62,7 @@ float	H_ROTTEN	= 1;	// spawnflags
 float	H_MEGA		= 2;
 
 // Adds health; ignore lets the megahealth go above max_health. Returns FALSE when nothing was added.
-float(entity e, float healamount, float ignore) T_Heal =
+float(entity e, float healamount, float ignore) Health_Give =
 {
 	if (e.health <= 0)
 		return FALSE;
@@ -108,12 +108,12 @@ void() health_touch =
 	{
 		if (other.health >= 250)
 			return;
-		if (!T_Heal (other, self.healamount, 1))
+		if (!Health_Give (other, self.healamount, 1))
 			return;
 	}
 	else
 	{
-		if (!T_Heal (other, self.healamount, 0))
+		if (!Health_Give (other, self.healamount, 0))
 			return;
 	}
 
@@ -228,7 +228,7 @@ void() ammo_touch =
 		other.ammo_cells = other.ammo_cells + self.aflag;
 	}
 
-	bound_other_ammo (other);
+	Ammo_ClampToMax (other);
 
 	sprint (other, "You got the ");
 	sprint (other, self.netname);
@@ -375,7 +375,7 @@ void() weapon_touch =
 	sound (other, CHAN_ITEM, "weapons/pkup.wav", 1, ATTN_NORM);
 	Item_Flash (other);
 
-	bound_other_ammo (other);
+	Ammo_ClampToMax (other);
 	other.items = other.items | new;
 
 	// single player always takes the new weapon, deathmatch only an upgrade
@@ -384,7 +384,7 @@ void() weapon_touch =
 	if (!deathmatch)
 		self.weapon = new;
 	else
-		Deathmatch_Weapon (new);
+		Weapon_SwitchOnPickup (new);
 	W_SetCurrentAmmo ();
 	self = stemp;
 
@@ -568,7 +568,7 @@ void() sigil_touch =
 	if (other.health <= 0)
 		return;
 
-	centerprint (other, "You got the rune!");
+	centerprint (other, "The rune is yours!");
 
 	sound (other, CHAN_ITEM, self.noise, 1, ATTN_NORM);
 	Item_Flash (other);
@@ -745,7 +745,7 @@ void() BackpackTouch =
 		new = other.weapon;
 	other.items = other.items | new;
 
-	bound_other_ammo (other);
+	Ammo_ClampToMax (other);
 
 	sprint (other, "You get ");
 	acount = 0;
@@ -799,7 +799,7 @@ void() BackpackTouch =
 	if (!deathmatch)
 		self.weapon = new;
 	else
-		Deathmatch_Weapon (new);
+		Weapon_SwitchOnPickup (new);
 	W_SetCurrentAmmo ();
 	self = stemp;	// the engine expects self back after the touch, even when removed
 };

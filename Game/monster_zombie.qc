@@ -279,10 +279,10 @@ void() zombie_die =
 {
 	AI_MonsterDeath();
 	sound(self, CHAN_VOICE, "zombie/z_gib.wav", 1, ATTN_NORM);
-	ThrowGib("progs/gib1.mdl", self.health);
-	ThrowGib("progs/gib2.mdl", self.health);
-	ThrowGib("progs/gib3.mdl", self.health);
-	ThrowHead("progs/h_zombie.mdl", self.health);
+	Gib_Throw("progs/gib1.mdl", self.health);
+	Gib_Throw("progs/gib2.mdl", self.health);
+	Gib_Throw("progs/gib3.mdl", self.health);
+	Gib_Head("progs/h_zombie.mdl", self.health);
 };
 
 void() monster_zombie =

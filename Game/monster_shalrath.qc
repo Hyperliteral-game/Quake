@@ -35,7 +35,7 @@ void() shal_ball_touch =
 	if (other.classname == "monster_zombie")
 		T_Damage(other, self, self, 110);
 
-	T_RadiusDamage(self, self.owner, 40, world);
+	Damage_Radius(self, self.owner, 40, world);
 
 	WriteByte(MSG_BROADCAST, SVC_TEMPENTITY);
 	WriteByte(MSG_BROADCAST, TE_EXPLOSION);

@@ -399,7 +399,7 @@ void() ai_melee_side =
 	ai_charge_side();
 	if (vlen(self.enemy.origin - self.origin) > 60)
 		return;
-	if (!CanDamage(self.enemy, self))
+	if (!Damage_CanReach(self.enemy, self))
 		return;
 	ldmg = (random() + random() + random()) * 3;
 	T_Damage(self.enemy, self, self, ldmg);
@@ -640,10 +640,10 @@ float(string headmdl, float gibhealth) AI_TryGib =
 	if (self.health >= gibhealth)
 		return FALSE;
 	sound(self, CHAN_VOICE, "player/udeath.wav", 1, ATTN_NORM);
-	ThrowGib("progs/gib1.mdl", self.health);
-	ThrowGib("progs/gib2.mdl", self.health);
-	ThrowGib("progs/gib3.mdl", self.health);
-	ThrowHead(headmdl, self.health); // self becomes the head, nothing may follow
+	Gib_Throw("progs/gib1.mdl", self.health);
+	Gib_Throw("progs/gib2.mdl", self.health);
+	Gib_Throw("progs/gib3.mdl", self.health);
+	Gib_Head(headmdl, self.health); // self becomes the head, nothing may follow
 	return TRUE;
 };
 

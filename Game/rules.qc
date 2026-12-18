@@ -339,7 +339,7 @@ void(entity targ, entity attacker) ClientObituary =
 	}
 
 	if (targ.deathtype == "falling")
-		bprint (" fell to his death\n");
+		bprint (" hit the ground too hard\n");
 	else if (targ.deathtype == "water")
 		bprint (" ran out of air\n");
 	else if (targ.deathtype == "slime")
@@ -347,7 +347,7 @@ void(entity targ, entity attacker) ClientObituary =
 	else if (targ.deathtype == "lava")
 		bprint (" was cooked in lava\n");
 	else if (targ.deathtype == "exit")
-		bprint (" tried to leave\n");
+		bprint (" was not allowed to leave\n");
 	else if (attacker.classname == "explo_box" || attacker.classname == "misc_explobox" || attacker.classname == "misc_explobox2")
 		bprint (" stood too close to a barrel\n");
 	else if (attacker.solid == SOLID_BSP && attacker != world)

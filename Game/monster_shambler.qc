@@ -3,7 +3,7 @@
 // shambler.mdl frame ranges: stand 0-16, walk 17-28, run 29-34, smash 35-46,
 // swingr 47-55, swingl 56-64, magic 65-76, pain 77-82, death 83-93
 //
-// Explosions only do half damage to it; T_RadiusDamage handles that by classname.
+// Explosions only do half damage to it; Damage_Radius handles that by classname.
 
 void() sham_stand = { AI_Sequence(0, 16, 0, AI_StandFrame, AI_Repeat); };
 
@@ -40,7 +40,7 @@ void() sham_smash_hit =
 	ai_charge(0);
 	if (vlen(self.enemy.origin - self.origin) > 100)
 		return;
-	if (!CanDamage(self.enemy, self))
+	if (!Damage_CanReach(self.enemy, self))
 		return;
 
 	ldmg = (random() + random() + random()) * 40;
@@ -49,8 +49,8 @@ void() sham_smash_hit =
 
 	makevectors(self.angles);
 	org = self.origin + v_forward * 16;
-	SpawnBlood(org, AI_CRandom() * 100 * v_right, ldmg);
-	SpawnBlood(org, AI_CRandom() * 100 * v_right, ldmg);
+	Blood_Spray(org, AI_CRandom() * 100 * v_right, ldmg);
+	Blood_Spray(org, AI_CRandom() * 100 * v_right, ldmg);
 };
 
 // One claw; side sends the blood left or right
@@ -71,7 +71,7 @@ void(float side) sham_claw =
 	if (side)
 	{
 		makevectors(self.angles);
-		SpawnBlood(self.origin + v_forward * 16, side * v_right, ldmg);
+		Blood_Spray(self.origin + v_forward * 16, side * v_right, ldmg);
 	}
 };
 

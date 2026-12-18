@@ -471,8 +471,8 @@ string	nextmap;
 float	gameover;		// a deathmatch limit ended the game, quitting players are not announced
 entity	sight_entity;			// a monster that just saw a player wakes up the others
 float	sight_entity_time;
-entity	multi_ent;			// FireBullets damage accumulation target
-float	multi_damage;
+entity	bullets_hit_ent;			// Bullets_Fire damage accumulation target
+float	bullets_hit_damage;
 
 // powerups: end times, then expiry warning bookkeeping
 .float	super_damage_finished, invincible_finished, invisible_finished, radsuit_finished;
@@ -509,12 +509,11 @@ float	multi_damage;
 // damage.qc
 void(entity targ, entity inflictor, entity attacker, float damage) T_Damage;
 void(entity targ, entity attacker) Killed;
-void(entity inflictor, entity attacker, float damage, entity ignore) T_RadiusDamage;
-void(entity attacker, float damage) T_BeamDamage;
-float(entity targ, entity inflictor) CanDamage;
-void(string gibname, float dm) ThrowGib;
-void(string gibname, float dm) ThrowHead;
-vector(float dm) VelocityForDamage;
+void(entity inflictor, entity attacker, float damage, entity ignore) Damage_Radius;
+float(entity targ, entity inflictor) Damage_CanReach;
+void(string gibname, float dm) Gib_Throw;
+void(string gibname, float dm) Gib_Head;
+vector(float dm) Gib_Velocity;
 void(entity targ, entity attacker) ClientObituary;
 void() DecodeLevelParms;
 entity() SelectSpawnPoint;
@@ -539,10 +538,10 @@ void(vector org) spawn_tfog;
 void(vector org, vector dir) launch_spike;
 void() spike_touch;
 void() superspike_touch;
-void(float shotcount, vector dir, vector spread) FireBullets;
+void(float shotcount, vector dir, vector spread) Bullets_Fire;
 void(vector p1, vector p2, entity from, float damage) LightningDamage;
-void(vector org, vector vel, float damage) SpawnBlood;
-void(float damage) spawn_touchblood;
+void(vector org, vector vel, float damage) Blood_Spray;
+void(float damage) Impact_SpawnBlood;
 void() BecomeExplosion;
 void() T_MissileTouch;
 void() DropBackpack;

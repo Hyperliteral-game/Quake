@@ -26,7 +26,7 @@ void() laser_touch =
 
 	if (other.health)
 	{
-		SpawnBlood(org, self.velocity * 0.2, 15);
+		Blood_Spray(org, self.velocity * 0.2, 15);
 		T_Damage(other, self, self.owner, 15);
 	}
 	else

@@ -30,7 +30,7 @@ void() dog_bite =
 	if (!self.enemy)
 		return;
 	ai_charge(10);
-	if (!CanDamage(self.enemy, self))
+	if (!Damage_CanReach(self.enemy, self))
 		return;
 	if (vlen(self.enemy.origin - self.origin) > 100)
 		return;

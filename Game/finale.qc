@@ -106,7 +106,7 @@ void() boss_lavaball_touch =
 	damg = 100 + random() * 20;
 	if (other.takedamage)
 		T_Damage (other, self, self.owner, damg);
-	T_RadiusDamage (self, self.owner, 120, other);
+	Damage_Radius (self, self.owner, 120, other);
 
 	self.origin = self.origin - 8 * normalize (self.velocity);
 	sound (self, CHAN_WEAPON, "weapons/r_exp3.wav", 1, ATTN_NORM);
@@ -514,9 +514,9 @@ void() oldone_burst =
 	i = 0;
 	while (i < 6)
 	{
-		ThrowGib ("progs/gib1.mdl", -300);
-		ThrowGib ("progs/gib2.mdl", -300);
-		ThrowGib ("progs/gib3.mdl", -300);
+		Gib_Throw ("progs/gib1.mdl", -300);
+		Gib_Throw ("progs/gib2.mdl", -300);
+		Gib_Throw ("progs/gib3.mdl", -300);
 		i = i + 1;
 	}
 

@@ -44,7 +44,7 @@ void(float side) ogre_chainsaw =
 
 	if (!self.enemy)
 		return;
-	if (!CanDamage(self.enemy, self))
+	if (!Damage_CanReach(self.enemy, self))
 		return;
 
 	ai_charge(10);
@@ -56,7 +56,7 @@ void(float side) ogre_chainsaw =
 
 	makevectors(self.angles);
 	org = self.origin + v_forward * 16;
-	SpawnBlood(org, side * v_right + v_up * 100, ldmg);
+	Blood_Spray(org, side * v_right + v_up * 100, ldmg);
 };
 
 void() ogre_swing_frame =
@@ -104,7 +104,7 @@ void() ogre_melee =
 
 void() ogre_grenade_explode =
 {
-	T_RadiusDamage(self, self.owner, 40, world);
+	Damage_Radius(self, self.owner, 40, world);
 
 	// the client plays the explosion sound for TE_EXPLOSION
 	WriteByte(MSG_BROADCAST, SVC_TEMPENTITY);

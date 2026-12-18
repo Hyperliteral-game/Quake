@@ -7,7 +7,7 @@ void() CheatsCheck =
 };
 
 // impulse 9: every weapon, both keys and full ammo. Single player only.
-void() CheatCommand =
+void() Cheat_AllWeapons =
 {
 	if (deathmatch || coop)
 		return;
@@ -25,7 +25,7 @@ void() CheatCommand =
 };
 
 // impulse 11: adds one more rune to serverflags each time. Single player only.
-void() ServerflagsCommand =
+void() Cheat_AddRune =
 {
 	if (deathmatch || coop)
 		return;
@@ -33,7 +33,7 @@ void() ServerflagsCommand =
 };
 
 // impulse 255: 30 seconds of quad damage. Single player only.
-void() QuadCheat =
+void() Cheat_Quad =
 {
 	if (deathmatch || coop)
 		return;
@@ -69,10 +69,10 @@ void() CheckImpulses =
 	if (self.impulse == 6)   {W_ChangeWeapon(IT_GRENADE_LAUNCHER);}
 	if (self.impulse == 7)   {W_ChangeWeapon(IT_ROCKET_LAUNCHER);}
 	if (self.impulse == 8)   {W_ChangeWeapon(IT_LIGHTNING);}
-	if (self.impulse == 9)   {CheatCommand();}
-	if (self.impulse == 10)  {CycleWeaponCommand();}
-	if (self.impulse == 11)  {ServerflagsCommand();}
-	if (self.impulse == 12)  {CycleWeaponReverseCommand();}
-	if (self.impulse == 255) {QuadCheat();}
+	if (self.impulse == 9)   {Cheat_AllWeapons();}
+	if (self.impulse == 10)  {Weapon_CycleNext();}
+	if (self.impulse == 11)  {Cheat_AddRune();}
+	if (self.impulse == 12)  {Weapon_CyclePrevious();}
+	if (self.impulse == 255) {Cheat_Quad();}
 	self.impulse = 0;
 };

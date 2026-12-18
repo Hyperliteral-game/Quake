@@ -35,7 +35,7 @@ void() army_fire =
 	en = self.enemy;
 	dir = en.origin - en.velocity * 0.2;
 	dir = normalize(dir - self.origin);
-	FireBullets(4, dir, '0.1 0.1 0');
+	Bullets_Fire(4, dir, '0.1 0.1 0');
 	self.effects = self.effects | EF_MUZZLEFLASH;
 };
 

@@ -126,7 +126,7 @@ void() barrel_explode =
 {
 	self.takedamage = DAMAGE_NO;	// a neighbour blast must not set this one off twice
 	self.classname = "explo_box";	// obituaries name the box as the killer
-	T_RadiusDamage (self, self, 160, world);
+	Damage_Radius (self, self, 160, world);
 	sound (self, CHAN_VOICE, "weapons/r_exp3.wav", 1, ATTN_NORM);
 	particle (self.origin, '0 0 0', 75, 255);
 	self.origin_z = self.origin_z + 32;
@@ -222,7 +222,7 @@ void() trap_shooter =
 
 	if (self.wait == 0)
 		self.wait = 1;
-	self.nextthink = self.nextthink + self.wait + self.ltime;
+	self.nextthink = self.nextthink + self.wait;	// the map key is an offset from the level start
 	self.think = shooter_think;
 };
 

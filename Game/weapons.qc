@@ -2,7 +2,7 @@
 // Damage values are always the base values; quad damage is applied inside T_Damage.
 
 void() PlayerAttackAnim;	// player.qc
-void() SuperDamageSound;	// powerups.qc
+void() Powerup_QuadFireSound;	// powerups.qc
 
 .float	wframe_end;		// last view model frame of the current shot, 0 = hold the frame
 .float	nail_side;		// alternates the nailgun barrel offset
@@ -239,7 +239,7 @@ float(float weap) W_PrevWeaponInOrder =
 };
 
 // Next owned weapon with ammo; at most one full turn so an empty inventory cannot loop forever.
-void() CycleWeaponCommand =
+void() Weapon_CycleNext =
 {
 	local float weap, tries;
 
@@ -259,7 +259,7 @@ void() CycleWeaponCommand =
 	}
 };
 
-void() CycleWeaponReverseCommand =
+void() Weapon_CyclePrevious =
 {
 	local float weap, tries;
 
@@ -304,13 +304,13 @@ void(float first, float last) W_StartWeaponFrames =
 Hit effects
 */
 
-void(vector org, vector vel, float damage) SpawnBlood =
+void(vector org, vector vel, float damage) Blood_Spray =
 {
 	particle (org, vel * 0.1, 73, damage * 2);
 };
 
 // Blood direction for a projectile that just hit something: back out of the surface with some scatter.
-vector() wall_velocity =
+vector() Impact_WallVelocity =
 {
 	local vector vel;
 
@@ -321,12 +321,12 @@ vector() wall_velocity =
 	return vel;
 };
 
-void(float damage) spawn_touchblood =
+void(float damage) Impact_SpawnBlood =
 {
 	local vector vel;
 
-	vel = wall_velocity () * 0.2;
-	SpawnBlood (self.origin + vel * 0.01, vel, damage);
+	vel = Impact_WallVelocity () * 0.2;
+	Blood_Spray (self.origin + vel * 0.01, vel, damage);
 };
 
 void(vector org, float effect) W_TempEntityAt =
@@ -343,35 +343,35 @@ Multi-damage: pellets of one shot that hit the same target are summed and applie
 as a single T_Damage, so armor, pain and knockback react once per shot.
 */
 
-void() ClearMultiDamage =
+void() Bullets_ClearHits =
 {
-	multi_ent = world;
-	multi_damage = 0;
+	bullets_hit_ent = world;
+	bullets_hit_damage = 0;
 };
 
-void() ApplyMultiDamage =
+void() Bullets_ApplyHits =
 {
-	if (!multi_ent)
+	if (!bullets_hit_ent)
 		return;
-	T_Damage (multi_ent, self, self, multi_damage);
+	T_Damage (bullets_hit_ent, self, self, bullets_hit_damage);
 };
 
-void(entity hit, float damage) AddMultiDamage =
+void(entity hit, float damage) Bullets_AddHit =
 {
 	if (!hit)
 		return;
-	if (hit != multi_ent)
+	if (hit != bullets_hit_ent)
 	{
-		ApplyMultiDamage ();
-		multi_damage = damage;
-		multi_ent = hit;
+		Bullets_ApplyHits ();
+		bullets_hit_damage = damage;
+		bullets_hit_ent = hit;
 	}
 	else
-		multi_damage = multi_damage + damage;
+		bullets_hit_damage = bullets_hit_damage + damage;
 };
 
 // Effect and damage of one pellet whose trace already ran.
-void(float damage, vector dir) TraceAttack =
+void(float damage, vector dir) Bullets_HitEffect =
 {
 	local vector vel, org;
 
@@ -383,8 +383,8 @@ void(float damage, vector dir) TraceAttack =
 
 	if (trace_ent.takedamage)
 	{
-		SpawnBlood (org, vel * 0.2, damage);
-		AddMultiDamage (trace_ent, damage);
+		Blood_Spray (org, vel * 0.2, damage);
+		Bullets_AddHit (trace_ent, damage);
 	}
 	else
 		W_TempEntityAt (org, TE_GUNSHOT);
@@ -392,7 +392,7 @@ void(float damage, vector dir) TraceAttack =
 
 // Hitscan pellets for players and monsters; self is the shooter, 4 damage per pellet.
 // Spread uses v_right/v_up from the shooter's view angles (zero for monsters, giving a level spread).
-void(float shotcount, vector dir, vector spread) FireBullets =
+void(float shotcount, vector dir, vector spread) Bullets_Fire =
 {
 	local vector direction, src;
 
@@ -401,16 +401,16 @@ void(float shotcount, vector dir, vector spread) FireBullets =
 	src = self.origin + v_forward * 10;
 	src_z = self.absmin_z + self.size_z * 0.7;
 
-	ClearMultiDamage ();
+	Bullets_ClearHits ();
 	while (shotcount > 0)
 	{
 		direction = dir + W_CRandom() * spread_x * v_right + W_CRandom() * spread_y * v_up;
 		traceline (src, src + direction * 2048, FALSE, self);
 		if (trace_fraction != 1.0)
-			TraceAttack (4, direction);
+			Bullets_HitEffect (4, direction);
 		shotcount = shotcount - 1;
 	}
-	ApplyMultiDamage ();
+	Bullets_ApplyHits ();
 };
 
 /*
@@ -434,7 +434,7 @@ void() W_FireAxe =
 	if (trace_ent.takedamage)
 	{
 		trace_ent.axhitme = 1;
-		SpawnBlood (org, '0 0 0', 20);
+		Blood_Spray (org, '0 0 0', 20);
 		sound (self, CHAN_WEAPON, "player/axhit1.wav", 1, ATTN_NORM);
 		T_Damage(trace_ent, self, self, 20);
 	}
@@ -459,7 +459,7 @@ void() W_FireShotgun =
 
 	makevectors(self.v_angle);
 	dir = aim (self, 100000);
-	FireBullets (6, dir, '0.04 0.04 0');
+	Bullets_Fire (6, dir, '0.04 0.04 0');
 };
 
 void() W_FireSuperShotgun =
@@ -483,7 +483,7 @@ void() W_FireSuperShotgun =
 
 	makevectors (self.v_angle);
 	dir = aim (self, 100000);
-	FireBullets (14, dir, '0.14 0.08 0');
+	Bullets_Fire (14, dir, '0.14 0.08 0');
 };
 
 /*
@@ -524,7 +524,7 @@ void() spike_touch =
 
 	if (other.takedamage)
 	{
-		spawn_touchblood (9);
+		Impact_SpawnBlood (9);
 		T_Damage (other, self, self.owner, 9);
 	}
 	else if (self.classname == "wizspike")
@@ -551,7 +551,7 @@ void() superspike_touch =
 
 	if (other.takedamage)
 	{
-		spawn_touchblood (18);
+		Impact_SpawnBlood (18);
 		T_Damage (other, self, self.owner, 18);
 	}
 	else
@@ -663,7 +663,7 @@ void() T_MissileTouch =
 	}
 
 	// the direct target already took its share
-	T_RadiusDamage (self, self.owner, 120, other);
+	Damage_Radius (self, self.owner, 120, other);
 
 	self.origin = self.origin - 8 * normalize (self.velocity);
 	W_TempEntityAt (self.origin, TE_EXPLOSION);
@@ -703,7 +703,7 @@ void() W_FireRocket =
 
 void() GrenadeExplode =
 {
-	T_RadiusDamage (self, self.owner, 120, world);
+	Damage_Radius (self, self.owner, 120, world);
 
 	W_TempEntityAt (self.origin, TE_EXPLOSION);
 
@@ -827,7 +827,7 @@ void() W_FireLightning =
 		self.ammo_cells = 0;
 		W_SetCurrentAmmo ();
 		sound (self, CHAN_WEAPON, "misc/power.wav", 1, ATTN_NORM);
-		T_RadiusDamage (self, self, 35 * cells, world);
+		Damage_Radius (self, self, 35 * cells, world);
 		return;
 	}
 
@@ -870,7 +870,7 @@ void() W_Attack =
 	makevectors (self.v_angle);
 	self.show_hostile = time + 1;	// wakes up monsters that heard the shot
 
-	SuperDamageSound ();
+	Powerup_QuadFireSound ();
 	PlayerAttackAnim ();
 
 	if (self.weapon == IT_AXE)

@@ -126,7 +126,7 @@ void(entity attacker, float damage) tbaby_pain =
 
 void() tbaby_explode =
 {
-	T_RadiusDamage(self, self, 120, world);
+	Damage_Radius(self, self, 120, world);
 	sound(self, CHAN_VOICE, "blob/death1.wav", 1, ATTN_NORM);
 
 	if (vlen(self.velocity) > 0)

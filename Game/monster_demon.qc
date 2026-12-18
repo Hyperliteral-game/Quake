@@ -33,7 +33,7 @@ void(float side) demon_claw =
 
 	if (vlen(self.enemy.origin - self.origin) > 100)
 		return;
-	if (!CanDamage(self.enemy, self))
+	if (!Damage_CanReach(self.enemy, self))
 		return;
 
 	sound(self, CHAN_WEAPON, "demon/dhit2.wav", 1, ATTN_NORM);
@@ -41,7 +41,7 @@ void(float side) demon_claw =
 	T_Damage(self.enemy, self, self, ldmg);
 
 	makevectors(self.angles);
-	SpawnBlood(self.origin + v_forward * 16, side * v_right, ldmg);
+	Blood_Spray(self.origin + v_forward * 16, side * v_right, ldmg);
 };
 
 void() demon_attack_frame =
@@ -61,38 +61,31 @@ void() demon_attack = { AI_Sequence(54, 68, 0, demon_attack_frame, AI_EndToRun);
 
 void() demon_leap;
 
-void() demon_jump_touch =
+// Ends the leap: no more touches, and the next think after a short pause.
+void(void() next) demon_leap_end =
 {
-	local float ldmg;
+	self.touch = SUB_Null;
+	self.think = next;
+	self.nextthink = time + 0.1;
+};
 
+// Touch during a leap. Only a hit at full leap speed hurts. Solid ground under
+// the fiend ends the leap; standing on an edge with nothing below starts another.
+void() demon_leap_touch =
+{
 	if (self.health <= 0)
 		return;
 
-	if (other.takedamage)
-	{
-		if (vlen(self.velocity) > 400)
-		{
-			ldmg = 40 + 10 * random();
-			T_Damage(other, self, self, ldmg);
-		}
-	}
+	if (other.takedamage && vlen(self.velocity) > 400)
+		T_Damage(other, self, self, 40 + 10 * random());
 
-	if (!checkbottom(self))
+	if (checkbottom(self))
 	{
-		if (self.flags & FL_ONGROUND)
-		{
-			// landed on an edge: jump again
-			self.touch = SUB_Null;
-			self.think = demon_leap;
-			self.nextthink = time + 0.1;
-		}
-		return; // still in the air
+		sound(self, CHAN_BODY, "demon/dland2.wav", 1, ATTN_NORM);
+		demon_leap_end(self.th_run);
 	}
-
-	sound(self, CHAN_BODY, "demon/dland2.wav", 1, ATTN_NORM);
-	self.touch = SUB_Null;
-	self.think = self.th_run;
-	self.nextthink = time + 0.1;
+	else if (self.flags & FL_ONGROUND)
+		demon_leap_end(demon_leap);
 };
 
 void() demon_leap_frame =
@@ -108,7 +101,7 @@ void() demon_leap_frame =
 	{
 		ai_face();
 		sound(self, CHAN_VOICE, "demon/djump.wav", 1, ATTN_NORM);
-		self.touch = demon_jump_touch;
+		self.touch = demon_leap_touch;
 		makevectors(self.angles);
 		self.origin_z = self.origin_z + 1;
 		self.velocity = v_forward * 600 + '0 0 250';
@@ -135,7 +128,7 @@ void() demon_leap = { AI_Sequence(27, 38, 0, demon_leap_frame, demon_leap_hold);
 void(entity attacker, float damage) demon_pain =
 {
 	AI_DamageReact(attacker);
-	if (self.touch == demon_jump_touch)
+	if (self.touch == demon_leap_touch)
 		return; // no pain in mid leap
 	if (AI_PainBlocked())
 		return;

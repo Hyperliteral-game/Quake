@@ -129,7 +129,7 @@ void(entity targ, entity inflictor, entity attacker, float damage) T_Damage = {
 };
 
 // True when a straight line reaches targ from the inflictor, so explosions do not hurt through walls
-float(entity targ, entity inflictor) CanDamage =
+float(entity targ, entity inflictor) Damage_CanReach =
 {
 	// Brush entities have their origin at the map origin, aim at the middle of their bounds
 	if (targ.movetype == MOVETYPE_PUSH)
@@ -163,7 +163,7 @@ float(entity targ, entity inflictor) CanDamage =
 };
 
 // Explosion: damage falls off by half a point per unit from the blast to the target centre
-void(entity inflictor, entity attacker, float damage, entity ignore) T_RadiusDamage =
+void(entity inflictor, entity attacker, float damage, entity ignore) Damage_Radius =
 {
 	local float points;
 	local entity head;
@@ -183,7 +183,7 @@ void(entity inflictor, entity attacker, float damage, entity ignore) T_RadiusDam
 				points = points * 0.5; // own explosions hurt less, so rocket jumps are possible
 			if (points > 0)
 			{
-				if (CanDamage (head, inflictor))
+				if (Damage_CanReach (head, inflictor))
 				{
 					// the shambler shrugs off half of any blast
 					if (head.classname == "monster_shambler")
@@ -197,35 +197,8 @@ void(entity inflictor, entity attacker, float damage, entity ignore) T_RadiusDam
 	}
 };
 
-// Area damage centred on the attacker itself (no projectile entity exists)
-void(entity attacker, float damage) T_BeamDamage =
-{
-	local float points;
-	local entity head;
-
-	head = findradius (attacker.origin, damage + 40);
-	while (head)
-	{
-		if (head.takedamage)
-		{
-			points = 0.5 * vlen (attacker.origin - head.origin);
-			if (points < 0)
-				points = 0;
-			points = damage - points;
-			if (head == attacker)
-				points = points * 0.5;
-			if (points > 0)
-			{
-				if (CanDamage (head, attacker))
-					T_Damage (head, attacker, attacker, points);
-			}
-		}
-		head = head.chain;
-	}
-};
-
 // Gib speed grows with how far below zero health went (dm is the final health, a negative number)
-vector(float dm) VelocityForDamage =
+vector(float dm) Gib_Velocity =
 {
 	local vector v;
 
@@ -243,7 +216,7 @@ vector(float dm) VelocityForDamage =
 	return v;
 };
 
-void(string gibname, float dm) ThrowGib =
+void(string gibname, float dm) Gib_Throw =
 {
 	local entity gib;
 
@@ -252,7 +225,7 @@ void(string gibname, float dm) ThrowGib =
 	gib.origin = self.origin;
 	setmodel (gib, gibname);
 	setsize (gib, '0 0 0', '0 0 0');
-	gib.velocity = VelocityForDamage (dm);
+	gib.velocity = Gib_Velocity (dm);
 	gib.movetype = MOVETYPE_BOUNCE;
 	gib.solid = SOLID_NOT;
 	gib.avelocity_x = random() * 600;
@@ -266,7 +239,7 @@ void(string gibname, float dm) ThrowGib =
 };
 
 // The dying entity itself becomes the head, so its corpse disappears in the gib burst
-void(string gibname, float dm) ThrowHead =
+void(string gibname, float dm) Gib_Head =
 {
 	setmodel (self, gibname);
 	self.frame = 0;
@@ -276,7 +249,7 @@ void(string gibname, float dm) ThrowHead =
 	self.solid = SOLID_NOT;
 	self.view_ofs = '0 0 8';
 	setsize (self, '-16 -16 0', '16 16 56');
-	self.velocity = VelocityForDamage (dm);
+	self.velocity = Gib_Velocity (dm);
 	self.origin_z = self.origin_z - 24;
 	self.flags = self.flags - (self.flags & FL_ONGROUND);
 	self.avelocity = Damage_CRandom() * '0 600 0';

@@ -172,10 +172,10 @@ void () PlayerAttackAnim = // called by W_Attack for every shot
 
 void () GibPlayer = // overkill: the body bursts into gibs and self becomes the head
 {
-    ThrowHead ("progs/h_player.mdl", self.health);
-    ThrowGib ("progs/gib1.mdl", self.health);
-    ThrowGib ("progs/gib2.mdl", self.health);
-    ThrowGib ("progs/gib3.mdl", self.health);
+    Gib_Head ("progs/h_player.mdl", self.health);
+    Gib_Throw ("progs/gib1.mdl", self.health);
+    Gib_Throw ("progs/gib2.mdl", self.health);
+    Gib_Throw ("progs/gib3.mdl", self.health);
 
     self.deadflag = DEAD_DEAD;
     // keep SetClientFrame on the single head frame

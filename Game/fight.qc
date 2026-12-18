@@ -109,7 +109,7 @@ float() OgreCheckAttack =
 {
 	if (enemy_range == RANGE_MELEE)
 	{
-		if (CanDamage(self.enemy, self))
+		if (Damage_CanReach(self.enemy, self))
 		{
 			self.attack_state = AS_MELEE;
 			return TRUE;
@@ -135,7 +135,7 @@ float() ShamCheckAttack =
 {
 	if (enemy_range == RANGE_MELEE)
 	{
-		if (CanDamage(self.enemy, self))
+		if (Damage_CanReach(self.enemy, self))
 		{
 			self.attack_state = AS_MELEE;
 			return TRUE;
@@ -182,7 +182,7 @@ float() DogCheckAttack =
 {
 	if (enemy_range == RANGE_MELEE)
 	{
-		if (CanDamage(self.enemy, self))
+		if (Damage_CanReach(self.enemy, self))
 		{
 			self.attack_state = AS_MELEE;
 			return TRUE;
@@ -204,7 +204,7 @@ float() DemonCheckAttack =
 {
 	if (enemy_range == RANGE_MELEE)
 	{
-		if (CanDamage(self.enemy, self))
+		if (Damage_CanReach(self.enemy, self))
 		{
 			self.attack_state = AS_MELEE;
 			return TRUE;

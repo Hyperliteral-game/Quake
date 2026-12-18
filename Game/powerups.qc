@@ -19,7 +19,7 @@ float(string mdlname) Powerup_ModelIndex =
 };
 
 // Quad shots make an extra sound, at most once per second.
-void() SuperDamageSound =
+void() Powerup_QuadFireSound =
 {
 	if (self.super_damage_finished > time)
 	{
@@ -73,7 +73,7 @@ void() CheckPowerups =
 			self.invisible_sound = time + ((random() * 3) + 1);
 		}
 
-		self.invisible_time = Powerup_Warn (self.invisible_finished, self.invisible_time, "Ring of Shadows magic is fading\n", "items/inv2.wav");
+		self.invisible_time = Powerup_Warn (self.invisible_finished, self.invisible_time, "The Ring of Shadows is losing its power\n", "items/inv2.wav");
 
 		if (self.invisible_finished < time)
 		{
@@ -91,7 +91,7 @@ void() CheckPowerups =
 	// invulnerability
 	if (self.invincible_finished)
 	{
-		self.invincible_time = Powerup_Warn (self.invincible_finished, self.invincible_time, "Protection is almost burned out\n", "items/protect2.wav");
+		self.invincible_time = Powerup_Warn (self.invincible_finished, self.invincible_time, "The Pentagram's protection is running out\n", "items/protect2.wav");
 
 		if (self.invincible_finished < time)
 		{
@@ -108,7 +108,7 @@ void() CheckPowerups =
 	// quad damage
 	if (self.super_damage_finished)
 	{
-		self.super_time = Powerup_Warn (self.super_damage_finished, self.super_time, "Quad Damage is wearing off\n", "items/damage2.wav");
+		self.super_time = Powerup_Warn (self.super_damage_finished, self.super_time, "Quad Damage is about to end\n", "items/damage2.wav");
 
 		if (self.super_damage_finished < time)
 		{
@@ -127,7 +127,7 @@ void() CheckPowerups =
 	{
 		self.air_finished = time + 12;	// the suit supplies air, so no drowning
 
-		self.rad_time = Powerup_Warn (self.radsuit_finished, self.rad_time, "Air supply in Biosuit expiring\n", "items/suit2.wav");
+		self.rad_time = Powerup_Warn (self.radsuit_finished, self.rad_time, "The Biosuit is running low on air\n", "items/suit2.wav");
 
 		if (self.radsuit_finished < time)
 		{
