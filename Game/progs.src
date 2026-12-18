@@ -18,6 +18,7 @@ ai.qc                                               // AI
 monster_army.qc                                     // npc
 client.qc                                           // Client subroutines
 misc.qc                                             // Misc Entities
+doors.qc                                            // Doors and secret doors
 plats.qc                                            // Plats Entities
 triggers.qc                                         // Triggers
 dummys.qc                                           // Null spawn functions 
