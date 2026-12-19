@@ -127,6 +127,30 @@ float   IT_AXE     = 4096;
 
 .float  attack_finished;
 
+// Scripted Sequence
+.string  m_iszEntity;       // targetname or classname of the actor
+.string  m_iszNextScript;   // targetname of next scripted_sequence to chain into
+.float   m_fMoveTo;         // 0=No, 1=Walk, 2=Run, 4=Instant teleport
+
+// Animation ranges (Quake frame indices; use -1 to skip a phase)
+.float   seq_idle_start,   seq_idle_end,   seq_idle_fps;
+.float   seq_play_start,   seq_play_end,   seq_play_fps;
+.float   seq_post_start,   seq_post_end,   seq_post_fps;
+.string  seq_sound;         // optional sound played when action starts
+.float   seq_sound_frame;   // frame offset to fire seq_sound
+
+// --- Runtime state (used on both controller & actor) ---
+.entity  script_owner;      // on monster: points to active scripted_sequence
+.entity  script_actor;      // on controller: points to claimed monster
+.float   script_state;      // 0=None, 1=Idle, 2=MoveTo, 3=Play, 4=PostIdle
+.float   script_saved_takedamage;
+.float   script_saved_movetype;
+.void()  script_saved_think;
+.void()  script_saved_th_stand;
+.void()  script_saved_th_walk;
+.void()  script_saved_th_run;
+.void()  script_saved_th_pain;
+
 // Built In functions
 void(vector ang) makevectors			= #1;	// sets v_forward, etc globals
 void(entity e, vector o) setorigin		= #2;

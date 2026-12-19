@@ -17,6 +17,7 @@ impulses.qc                                         // Impulses
 player.qc                                           // Player Animations
 movement.qc                                         // Player Movement
 ai.qc                                               // AI
+sequences.qc                                        // Scripted Sequences
 fight.qc                                            // Monster attack checks
 monster_army.qc                                     // npc
 monster_dog.qc                                      // Rottweiler

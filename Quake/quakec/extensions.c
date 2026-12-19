@@ -6514,16 +6514,6 @@ void PR_DumpPlatform_f (void)
 		fprintf (f, "const float SOLID_SLIDEBOX = %i;\n", SOLID_SLIDEBOX);
 		fprintf (f, "const float SOLID_TRIGGER = %i;\n", SOLID_TRIGGER);
 
-		fprintf (f, "const float MOVETYPE_NONE = %i;\n", MOVETYPE_NONE);
-		fprintf (f, "const float MOVETYPE_WALK = %i;\n", MOVETYPE_WALK);
-		fprintf (f, "const float MOVETYPE_STEP = %i;\n", MOVETYPE_STEP);
-		fprintf (f, "const float MOVETYPE_FLY = %i;\n", MOVETYPE_FLY);
-		fprintf (f, "const float MOVETYPE_TOSS = %i;\n", MOVETYPE_TOSS);
-		fprintf (f, "const float MOVETYPE_PUSH = %i;\n", MOVETYPE_PUSH);
-		fprintf (f, "const float MOVETYPE_NOCLIP = %i;\n", MOVETYPE_NOCLIP);
-		fprintf (f, "const float MOVETYPE_FLYMISSILE = %i;\n", MOVETYPE_FLYMISSILE);
-		fprintf (f, "const float MOVETYPE_BOUNCE = %i;\n", MOVETYPE_BOUNCE);
-
 		fprintf (f, "const float CONTENT_EMPTY = %i;\n", CONTENTS_EMPTY);
 		fprintf (f, "const float CONTENT_SOLID = %i;\n", CONTENTS_SOLID);
 		fprintf (f, "const float CONTENT_WATER = %i;\n", CONTENTS_WATER);

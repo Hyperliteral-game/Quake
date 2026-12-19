@@ -1,0 +1,144 @@
+
+//@$& layerdef "0" -1 0 0 0
+// entity 0
+{
+"classname" "worldspawn"
+"wad" "lq_tech.wad"
+// brush 0
+{
+( -512 -512 -32 ) ( 512 -512 -32 ) ( -512 512 -32 ) CONCHARS 0 0 0 1 1
+( -512 -512 0 ) ( -512 512 0 ) ( 512 -512 0 ) CONCHARS 0 0 0 1 1
+( -512 -512 -32 ) ( -512 512 -32 ) ( -512 -512 0 ) CONCHARS 0 0 0 1 1
+( 512 512 -32 ) ( 512 -512 -32 ) ( 512 512 0 ) CONCHARS 0 0 0 1 1
+( -512 512 -32 ) ( 512 512 -32 ) ( -512 512 0 ) CONCHARS 0 0 0 1 1
+( 512 -512 -32 ) ( -512 -512 -32 ) ( 512 -512 0 ) CONCHARS 0 0 0 1 1
+}
+// brush 1
+{
+( -512 -512 384 ) ( 512 -512 384 ) ( -512 512 384 ) CONCHARS 0 0 0 1 1
+( -512 -512 416 ) ( -512 512 416 ) ( 512 -512 416 ) CONCHARS 0 0 0 1 1
+( -512 -512 384 ) ( -512 512 384 ) ( -512 -512 416 ) CONCHARS 0 0 0 1 1
+( 512 512 384 ) ( 512 -512 384 ) ( 512 512 416 ) CONCHARS 0 0 0 1 1
+( -512 512 384 ) ( 512 512 384 ) ( -512 512 416 ) CONCHARS 0 0 0 1 1
+( 512 -512 384 ) ( -512 -512 384 ) ( 512 -512 416 ) CONCHARS 0 0 0 1 1
+}
+// brush 2
+{
+( -512 480 0 ) ( 512 480 0 ) ( -512 512 0 ) CONCHARS 0 0 0 1 1
+( -512 480 384 ) ( -512 512 384 ) ( 512 480 384 ) CONCHARS 0 0 0 1 1
+( -512 480 0 ) ( -512 512 0 ) ( -512 480 384 ) CONCHARS 0 0 0 1 1
+( 512 512 0 ) ( 512 480 0 ) ( 512 512 384 ) CONCHARS 0 0 0 1 1
+( -512 512 0 ) ( 512 512 0 ) ( -512 512 384 ) CONCHARS 0 0 0 1 1
+( 512 480 0 ) ( -512 480 0 ) ( 512 480 384 ) CONCHARS 0 0 0 1 1
+}
+// brush 3
+{
+( -512 -512 0 ) ( 512 -512 0 ) ( -512 -480 0 ) CONCHARS 0 0 0 1 1
+( -512 -512 384 ) ( -512 -480 384 ) ( 512 -512 384 ) CONCHARS 0 0 0 1 1
+( -512 -512 0 ) ( -512 -480 0 ) ( -512 -512 384 ) CONCHARS 0 0 0 1 1
+( 512 -480 0 ) ( 512 -512 0 ) ( 512 -480 384 ) CONCHARS 0 0 0 1 1
+( -512 -480 0 ) ( 512 -480 0 ) ( -512 -480 384 ) CONCHARS 0 0 0 1 1
+( 512 -512 0 ) ( -512 -512 0 ) ( 512 -512 384 ) CONCHARS 0 0 0 1 1
+}
+// brush 4
+{
+( -512 -512 0 ) ( -480 -512 0 ) ( -512 512 0 ) CONCHARS 0 0 0 1 1
+( -512 -512 384 ) ( -512 512 384 ) ( -480 -512 384 ) CONCHARS 0 0 0 1 1
+( -512 -512 0 ) ( -512 512 0 ) ( -512 -512 384 ) CONCHARS 0 0 0 1 1
+( -480 512 0 ) ( -480 -512 0 ) ( -480 512 384 ) CONCHARS 0 0 0 1 1
+( -512 512 0 ) ( -480 512 0 ) ( -512 512 384 ) CONCHARS 0 0 0 1 1
+( -480 -512 0 ) ( -512 -512 0 ) ( -480 -512 384 ) CONCHARS 0 0 0 1 1
+}
+// brush 5
+{
+( 480 -512 0 ) ( 512 -512 0 ) ( 480 512 0 ) CONCHARS 0 0 0 1 1
+( 480 -512 384 ) ( 480 512 384 ) ( 512 -512 384 ) CONCHARS 0 0 0 1 1
+( 480 -512 0 ) ( 480 512 0 ) ( 480 -512 384 ) CONCHARS 0 0 0 1 1
+( 512 512 0 ) ( 512 -512 0 ) ( 512 512 384 ) CONCHARS 0 0 0 1 1
+( 480 512 0 ) ( 512 512 0 ) ( 480 512 384 ) CONCHARS 0 0 0 1 1
+( 512 -512 0 ) ( 480 -512 0 ) ( 512 -512 384 ) CONCHARS 0 0 0 1 1
+}
+// brush 6
+{
+( 480 -352 128 ) ( 480 -384 128 ) ( 464 -352 128 ) NULL 0 0 0 1 1
+( 480 -352 128 ) ( 464 -352 128 ) ( 480 -352 112 ) NULL 0 0 0 1 1
+( 480 -352 128 ) ( 480 -352 112 ) ( 480 -384 128 ) NULL 0 0 0 1 1
+( 464 -384 112 ) ( 480 -384 112 ) ( 464 -352 112 ) NULL 0 0 0 1 1
+( 464 -384 112 ) ( 464 -384 128 ) ( 480 -384 112 ) NULL 0 0 0 1 1
+( 464 -384 112 ) ( 464 -352 112 ) ( 464 -384 128 ) NULL 0 0 0 1 1
+}
+}
+// entity 1
+{
+"classname" "info_player_start"
+"origin" "-90 121 24"
+"angle" "0"
+}
+// entity 2
+{
+"classname" "light"
+"origin" "0 0 280"
+"light" "500"
+}
+// entity 3
+{
+"classname" "monster_army"
+"origin" "192 -128 24"
+"angle" "135"
+"targetname" "actor_grunt"
+}
+// entity 4
+{
+"classname" "scripted_sequence"
+"origin" "0 0 24"
+"angle" "90"
+"targetname" "seq_intro_1"
+"m_iszEntity" "actor_grunt"
+"m_fMoveTo" "2"
+"spawnflags" "12"
+"seq_play_start" "80"
+"seq_play_end" "88"
+"seq_play_fps" "10"
+"seq_sound" "soldier/sight1.wav"
+"seq_sound_frame" "2"
+"m_iszNextScript" "seq_intro_2"
+}
+// entity 5
+{
+"classname" "scripted_sequence"
+"origin" "0 220 24"
+"angle" "180"
+"targetname" "seq_intro_2"
+"m_iszEntity" "actor_grunt"
+"m_fMoveTo" "1"
+"spawnflags" "8"
+"seq_play_start" "73"
+"seq_play_end" "79"
+"seq_play_fps" "10"
+"seq_post_start" "0"
+"seq_post_end" "7"
+"seq_post_fps" "10"
+}
+// entity 6
+{
+"classname" "monster_army"
+"origin" "74 122 32"
+"angle" "135"
+"targetname" "actor_grunt2"
+}
+// entity 7
+{
+"classname" "scripted_sequence"
+"origin" "1 124 24"
+"angle" "180"
+"targetname" "seq_intro_3"
+"m_iszEntity" "actor_grunt2"
+"m_fMoveTo" "1"
+"spawnflags" "8"
+"seq_play_start" "73"
+"seq_play_end" "79"
+"seq_play_fps" "10"
+"seq_post_start" "0"
+"seq_post_end" "7"
+"seq_post_fps" "10"
+}
