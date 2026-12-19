@@ -1,0 +1,35 @@
+---- light / ericw-tools 2.0.0-alpha11 ----
+LoadBSPFile: 'scripted.bsp'
+BSP is version Quake BSP bsp29
+INFO: using built-in palette.
+img::ConvertTextures: WARNING: invalid size data for 
+img::ConvertTextures: WARNING: Texture  duplicated
+img::ConvertTextures: WARNING: Texture  duplicated
+Loading extended texinfo flags from scripted.texinfo.json...
+Loading extended content flags from scripted.content.json...
+10 entities read, 1 are lights.
+
+--- Options Summary ---
+    "extra" was set to "2" (from command line)
+
+Embree_TraceInit: Embree version: 4.4.0
+Embree_TraceInit: 
+	0 sky faces
+	97 solid faces
+	0 filtered faces
+	0 shadow-casting skip faces
+SetupLights: 1 initial lights
+SetupLights: 1 after surface lights
+SetupLights: 1 after jittering
+Final count: 1 lights, 0 suns in use.
+0 surface light points in use.
+map uses color: false
+lightmap size (total): 11188
+Lighting Completed.
+
+0 switchable light styles (32 max)
+Writing scripted.bsp as Quake BSP bsp29
+0.025s seconds elapsed
+0 empty lightmaps
+
+

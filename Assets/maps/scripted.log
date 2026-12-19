@@ -1,0 +1,106 @@
+---- qbsp / ericw-tools 2.0.0-alpha11 ----
+
+--- Options Summary ---
+    "gamedir" was set to "Z:\vkQuake\Windows\VisualStudio\Build-vkQuake\x64\Release\Out" (from command line)
+    "notex" was set to "1" (from command line)
+
+Input file: Z:\vkQuake\Assets\maps\scripted.map
+Output file: Z:\vkQuake\Assets\maps\scripted.bsp
+
+INFO: using built-in palette.
+fs::addArchive: WARNING: archive 'lq_tech.wad' not found
+WARNING: No valid WAD filenames in worldmodel
+    10 entities
+     3 unique textures
+     7 texinfos
+    34 unique planes
+
+INFO: world extents calculated to 1224 units
+     7 brushes
+    42 sides
+
+            0 texture frames added
+WARNING: unable to find texture skip
+WARNING: unable to find texture CONCHARS
+WARNING: unable to find texture NULL
+Processing hull 0...
+    7 SOLID brushes
+    7 brushes total
+    42 visible sides
+INFO: calculating BSP for 7 brushes with 42 sides
+     7 brushes
+    36 visible faces
+     6 non-visible faces
+    33 nodes
+     5 non-visible nodes
+    14 expensive split nodes
+    19 mid-split nodes
+    34 leaves
+    23 EMPTY leafs
+    11 SOLID leafs
+    34 leafs total
+    12 max tree height
+     7 avg tree height
+    163 tree portals
+    18 outside leaves
+    0 detail filled leafs
+     7 brushes
+     6 visible faces
+    36 non-visible faces
+    37 nodes
+    27 non-visible nodes
+    37 expensive split nodes
+    38 leaves
+    27 EMPTY leafs
+    11 SOLID leafs
+    38 leafs total
+    12 max tree height
+     7 avg tree height
+    171 tree portals
+    22 outside leaves
+    0 detail filled leafs
+    171 tree portals
+    44 sides visible
+    22 makefaces
+     8 merged
+    84 subdivided
+    26 nodes pruned
+    5 player-occupiable leaves
+    5 clusters of leaves
+    8 vis portals
+     7 SOLID leafs
+     5 EMPTY leafs
+    12 leafs total
+    12 max tree height
+     7 avg tree height
+     38 edges added by tjunctions
+     93 faces optimized through MWT
+    224 triangles computed from MWT
+      4 faces created via optimization of MWT triangles
+    211 edges
+     97 faces
+Processing hull 1...
+Processing hull 2...
+Writing scripted.bsp as Quake BSP bsp29
+Wrote scripted.bsp
+
+count   lump name    byte size 
+      1 models               64
+     29 planes              580
+    115 vertexes           1380
+     11 nodes               264
+      3 texinfos            120
+     97 faces              1940
+     22 clipnodes           176
+      6 leafs               168
+    121 marksurfaces        242
+    212 edges               848
+    418 surfedges          1672
+      3 textures             16
+        lightdata             0
+        visdata               0
+        entdata            1679
+
+0.053s seconds elapsed
+
+

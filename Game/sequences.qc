@@ -149,20 +149,13 @@ void(entity actor, entity ctrl) Seq_FireHitscan =
     if (trace_fraction < 1.0)
     {
         WriteByte(MSG_BROADCAST, SEQ_SVC_TEMPENTITY);
+        WriteByte(MSG_BROADCAST, SEQ_TE_GUNSHOT);
+        WriteCoord(MSG_BROADCAST, trace_endpos_x);
+        WriteCoord(MSG_BROADCAST, trace_endpos_y);
+        WriteCoord(MSG_BROADCAST, trace_endpos_z);
         if (trace_ent && trace_ent.takedamage)
         {
-            WriteByte(MSG_BROADCAST, SEQ_TE_BLOOD);
-            WriteCoord(MSG_BROADCAST, trace_endpos_x);
-            WriteCoord(MSG_BROADCAST, trace_endpos_y);
-            WriteCoord(MSG_BROADCAST, trace_endpos_z);
             T_Damage(trace_ent, actor, actor, dmg);
-        }
-        else
-        {
-            WriteByte(MSG_BROADCAST, SEQ_TE_GUNSHOT);
-            WriteCoord(MSG_BROADCAST, trace_endpos_x);
-            WriteCoord(MSG_BROADCAST, trace_endpos_y);
-            WriteCoord(MSG_BROADCAST, trace_endpos_z);
         }
     }
 };

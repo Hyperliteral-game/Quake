@@ -1,0 +1,23 @@
+---- vis / ericw-tools 2.0.0-alpha11 ----
+
+--- Options Summary ---
+    "fast" was set to "1" (from command line)
+
+LoadBSPFile: 'scripted.bsp'
+BSP is version Quake BSP bsp29
+INFO: using built-in palette.
+Loading extended texinfo flags from scripted.texinfo.json...
+     5 leafs
+     5 clusters
+     8 portals
+Calculating Base Vis:
+Calculating Full Vis:
+Expanding clusters...
+average leafs visible: 4
+c_noclip: 0
+c_chains: 0
+visdatasize:5  compressed from 5
+Writing scripted.bsp as Quake BSP bsp29
+0.01s elapsed
+
+

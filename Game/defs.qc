@@ -149,7 +149,7 @@ float   IT_AXE     = 4096;
 .void()  script_saved_th_stand;
 .void()  script_saved_th_walk;
 .void()  script_saved_th_run;
-.void()  script_saved_th_pain;
+.void(entity attacker, float damage)  script_saved_th_pain;
 
 // Built In functions
 void(vector ang) makevectors			= #1;	// sets v_forward, etc globals

@@ -101,7 +101,11 @@
 "seq_play_fps" "10"
 "seq_sound" "soldier/sight1.wav"
 "seq_sound_frame" "2"
-"m_iszNextScript" "seq_intro_2"
+"seq_action" "hitscan"
+"seq_action_frame" "2"
+"seq_target" "actor_grunt2"
+"seq_damage" "50"
+"seq_spread" "0"
 }
 // entity 5
 {
@@ -133,12 +137,34 @@
 "angle" "180"
 "targetname" "seq_intro_3"
 "m_iszEntity" "actor_grunt2"
-"m_fMoveTo" "1"
-"spawnflags" "8"
-"seq_play_start" "73"
-"seq_play_end" "79"
-"seq_play_fps" "10"
+"m_fMoveTo" "0"
+"spawnflags" "0"
+"seq_play_start" "-1"
+"seq_play_end" "-1"
 "seq_post_start" "0"
 "seq_post_end" "7"
 "seq_post_fps" "10"
+}
+// entity 8
+{
+"classname" "monster_army"
+"origin" "192 -64 24"
+"angle" "135"
+"targetname" "actor_grunt1"
+}
+// entity 9
+{
+"classname" "scripted_sequence"
+"origin" "100 -64 24"
+"angle" "0"
+"targetname" "seq_grunt1"
+"m_iszEntity" "actor_grunt1"
+"m_fMoveTo" "1"
+"spawnflags" "4"
+"seq_play_start" "73"
+"seq_play_end" "80"
+"seq_play_fps" "10"
+"seq_action" "release_combat"
+"seq_action_frame" "0"
+"seq_target" "player"
 }
